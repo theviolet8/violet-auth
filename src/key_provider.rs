@@ -58,7 +58,7 @@ mod android {
         raw_env: *mut RawJNIEnv,
         _class: jclass,
     ) {
-        let Ok(env) = (unsafe { JNIEnv::from_raw(raw_env) }) else {
+        let Ok(mut env) = (unsafe { JNIEnv::from_raw(raw_env) }) else {
             return;
         };
         if let Ok(class) = env.find_class("app/violet/auth/crypto/VaultKeyStore") {
@@ -126,7 +126,7 @@ mod android {
             operation(&mut env)
         }
 
-        fn local_class(env: &mut JNIEnv<'_>) -> Result<JClass<'static>, KeyProviderError> {
+        fn local_class<'local>(env: &mut JNIEnv<'local>) -> Result<JClass<'local>, KeyProviderError> {
             let global = VAULT_KEY_STORE_CLASS
                 .get()
                 .ok_or(KeyProviderError::NotInitialized)?;

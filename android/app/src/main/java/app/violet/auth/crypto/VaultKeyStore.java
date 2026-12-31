@@ -174,6 +174,19 @@ public final class VaultKeyStore {
         return BRIDGE_INSTANCE.unwrapDek(envelope);
     }
 
+    /** Copies a one-time code without logging or persisting it in app storage. */
+    public static void bridgeCopyOtp(String code) {
+        Context context = applicationContext;
+        if (context == null) throw new IllegalStateException("Vault context is not initialized");
+        if (code == null || !code.matches("[0-9]{6,8}")) {
+            throw new IllegalArgumentException("Invalid OTP code");
+        }
+        android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) throw new IllegalStateException("Clipboard service unavailable");
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Violet Auth code", code));
+    }
+
     public static void bridgeDeleteWrappingKey() throws GeneralSecurityException {
         BRIDGE_INSTANCE.deleteWrappingKey();
     }

@@ -121,12 +121,15 @@ mod android {
                     let _ = env.exception_clear();
                 }
                 if let Ok(clear_class) = env.find_class("app/violet/auth/crypto/VaultKeyStore") {
-                    if env.call_static_method(
-                        clear_class,
-                        "bridgeClearBytes",
-                        "([B)V",
-                        &[JValue::Object(&output)],
-                    ).is_err() {
+                    if env
+                        .call_static_method(
+                            clear_class,
+                            "bridgeClearBytes",
+                            "([B)V",
+                            &[JValue::Object(&output)],
+                        )
+                        .is_err()
+                    {
                         let _ = env.exception_clear();
                     }
                 } else {

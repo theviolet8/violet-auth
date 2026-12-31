@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M4 — Android 8–17 compatibility revision and Rust vault AEAD prototype
-- Status: API 26–37 compatibility configuration committed; encrypted envelope prototype and tests authored; CI execution pending
+- Milestone: M5 — bounded account serialization and encrypted local-file persistence prototype
+- Status: API 26–37 compatibility configuration committed; AEAD envelope plus bounded account codec and atomic encrypted-file persistence authored; CI execution pending
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -51,6 +51,9 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [x] Android 8–17 compatibility policy and runtime test matrix documented.
 - [x] docs/vault-prototype.md documents implementation and security boundaries.
 - [x] Encrypted vault threat model and key-role proposal documented.
+- [x] Bounded account payload codec for TOTP/HOTP metadata and secret bytes.
+- [x] Atomic encrypted-file persistence prototype with size limits and authenticated load.
+- [x] Store tests authored for account round-trip, secret redaction, malformed payload and trailing bytes.
 
 ## Pending validation and implementation
 
@@ -58,6 +61,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge and test on API 26, 36 and 37.
+- [ ] Verify atomic file behavior and permissions on Android app-private storage.
 - [ ] Implement DEK generation and key lifecycle through Android Keystore-backed design.
 - [ ] Add atomic app-private encrypted file storage and vault serialization.
 - [ ] Connect add-account flow to URI parser, OTP core and vault.
@@ -84,6 +88,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 | M2.1 | Emerald brand and animated splash | UI/tokens committed; device validation pending |
 | M3 | Android packaging and vault threat model | Design/config committed; build pending |
 | M4 | Android 8–17 policy and Rust AEAD vault prototype | Implemented; CI validation pending |
+| M5 | Bounded account serialization and encrypted file-store prototype | Authored; CI validation pending |
 | M5 | Android Keystore bridge and encrypted persistence | Pending |
 | M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
 | M7 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
@@ -100,7 +105,7 @@ Never claim production readiness without independent review. Use maintained, vet
 - Only arm64-v8a is currently packaged.
 - Splash code has been authored but not device-tested.
 - Launcher icon is a vector approximation of the supplied monogram, not the exact raster artwork.
-- Vault AEAD prototype accepts a caller-owned key; it does not yet wrap/store that key.
+- Vault AEAD/store prototypes accept a caller-owned key; they do not yet wrap/store that key in Android Keystore.
 - Android Keystore bridge, persistent vault file, biometric authentication and backup are not implemented.
 - OTP/parser/vault are not yet connected to the app UI.
 
@@ -109,7 +114,7 @@ Never claim production readiness without independent review. Use maintained, vet
 1. Confirm GitHub Actions runs after the API 37 change and fix errors using actual logs.
 2. Confirm cargo test --lib passes, including vault tests.
 3. Add and test Android Keystore AES-GCM wrap/unwrap bridge, keeping the DEK out of persistent plaintext storage.
-4. Implement atomic app-private vault persistence and bounded serialization.
+4. Verify atomic encrypted file persistence on Android app-private storage.
 5. Build the add-account UI flow and connect parser → OTP → vault.
 
 ## Handoff reading order

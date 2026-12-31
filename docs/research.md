@@ -36,3 +36,8 @@ Publicly described as a Rust/Tauri-oriented authenticator with local encrypted a
 - Google Authenticator Key URI format: https://github.com/google/google-authenticator/wiki/Key-Uri-Format
 - Android Keystore: https://developer.android.com/privacy-and-security/keystore
 - Slint Android guide: https://docs.slint.dev/latest/docs/slint/guide/platforms/android/
+
+
+## Implementation follow-through — 2026-12-31
+
+The project has progressed from initial research to M7.11 implementation. OTP/URI parsing, encrypted local vault prototypes, Android Keystore/JNI integration, and basic account operations have been implemented. Reference projects remain research-only; Violet Auth continues as a clean-room implementation. Current gaps and validation evidence are tracked in `PROGRESS.md`.

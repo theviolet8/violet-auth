@@ -178,7 +178,7 @@ impl<P: DekKeyProvider> VaultSession<P> {
                         String::new(),
                     ),
                 };
-                format!("{label}\\n{code}{expiry}")
+                format!("{label}\n{code}{expiry}")
             })
             .collect::<Vec<_>>()
             .join("\n\n")

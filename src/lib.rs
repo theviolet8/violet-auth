@@ -313,11 +313,12 @@ pub fn android_main(app: slint::android::AndroidApp) {
                             .map(|duration| duration.as_secs())
                             .unwrap_or(0);
                         if let Some(ui) = weak_refresh.upgrade() {
+                            let query = ui.get_search_query().to_string();
                             ui.set_account_summary(
-                                session_for_refresh.borrow().display_summary_filtered(
-                                    now,
-                                    weak_refresh.upgrade().map(|window| window.get_search_query().to_string()).unwrap_or_default().as_str(),
-                                ).into(),
+                                session_for_refresh
+                                    .borrow()
+                                    .display_summary_filtered(now, query.as_str())
+                                    .into(),
                             );
                         }
                     },

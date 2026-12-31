@@ -6,16 +6,11 @@ A lightweight, privacy-first Android authenticator with a Rust core.
 
 ## Goals
 
-- Offline-first TOTP authenticator, with HOTP considered after the MVP.
-- Encrypted local storage and Android Keystore-backed key protection.
-- Modern, accessible Android UI with light, dark, and AMOLED themes.
-- Android 16/17 compatibility, verified against available SDK/toolchain versions.
-- Automated CI and APK artifacts through GitHub Actions.
-- A continuously updated `PROGRESS.md` for reliable AI-agent handoff.
-
-## Status
-
-Early implementation: Rust OTP core, otpauth parser, Android/Slint scaffold, emerald-green brand system, and animated splash transition are in the repository. CI/device validation and secure vault implementation remain pending. See [PROGRESS.md](PROGRESS.md).
+- Offline-first TOTP/HOTP authenticator.
+- Encrypted local storage with Android Keystore-backed key protection.
+- Lightweight Android UI with emerald-green branding and restrained gold accents.
+- Minimum Android 8.0 (API 26); current build targets API 36.
+- No telemetry or cloud sync in the MVP.
 
 ## Clean-room references
 

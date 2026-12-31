@@ -1,3 +1,4 @@
+pub mod key_provider;
 pub mod otp;
 pub mod otpauth;
 pub mod store;

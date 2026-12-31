@@ -21,3 +21,8 @@ Recorded a proposed envelope, key roles, threat model, backup/recovery behavior,
 ## 2026-12-31 — M5 encrypted account-store prototype
 
 Added `src/store.rs` with a bounded binary codec for TOTP/HOTP account metadata and secret bytes, strict decoding limits, and atomic encrypted-file replacement. Store operations call the existing AEAD envelope; the caller remains responsible for obtaining a DEK from Android Keystore and supplying an app-private path. Tests were authored for account round-trip, secret redaction, malformed payload and trailing bytes. No Rust test or Android build result is confirmed: the current session could not reach GitHub from the local shell, and GitHub Actions has not reported a run for the latest push.
+
+
+## 2026-12-31 — M7.11 verified build and app-vault progress
+
+The status table above is historical; current implementation includes an encrypted local vault lifecycle prototype, Android Keystore AES-GCM DEK wrapping through JNI, account import/search/delete/HOTP actions, TOTP countdown, clipboard bridge, and secret-free account-card projections. Issuer-aware rename API is present, but repeated account-card UI and issuer-aware edit selection are not complete. Actions run #154 passed all jobs and produced a debug ARM64 APK plus an AndroidTest APK; instrumentation tests were packaged but not executed. No physical-device launch is verified.

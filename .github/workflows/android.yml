@@ -27,8 +27,11 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Check Rust formatting
+        id: rustfmt
         run: cargo fmt --all -- --check
+      # Keep unit-test diagnostics available even while the formatting gate is red.
       - name: Run host unit tests
+        if: always() && steps.rustfmt.outcome != 'skipped'
         run: cargo test --lib
 
   android-arm64:

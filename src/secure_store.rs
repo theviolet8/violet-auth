@@ -108,8 +108,8 @@ fn decode_container(bytes: &[u8]) -> Result<(&[u8], &[u8]), SecureStoreError> {
 
 fn read_container(path: &Path) -> Result<Vec<u8>, SecureStoreError> {
     let metadata = fs::metadata(path)?;
-    let capacity = usize::try_from(metadata.len())
-        .map_err(|_| SecureStoreError::InvalidContainer)?;
+    let capacity =
+        usize::try_from(metadata.len()).map_err(|_| SecureStoreError::InvalidContainer)?;
     if capacity > MAX_FILE {
         return Err(SecureStoreError::InvalidContainer);
     }
@@ -235,7 +235,6 @@ pub fn save<P: DekKeyProvider>(
     result
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,7 +294,10 @@ mod tests {
     #[test]
     fn create_load_and_save_round_trip() {
         let path = test_path();
-        let provider = TestProvider { key: [0xA5; 32], available: true };
+        let provider = TestProvider {
+            key: [0xA5; 32],
+            available: true,
+        };
         create(&path, &[account("alice")], &provider).unwrap();
         assert_eq!(load(&path, &provider).unwrap()[0].account_name, "alice");
         save(&path, &[account("bob")], &provider).unwrap();
@@ -306,9 +308,15 @@ mod tests {
     #[test]
     fn create_refuses_to_overwrite_existing_vault() {
         let path = test_path();
-        let provider = TestProvider { key: [0xA5; 32], available: true };
+        let provider = TestProvider {
+            key: [0xA5; 32],
+            available: true,
+        };
         fs::write(&path, b"existing").unwrap();
-        assert!(matches!(create(&path, &[account("alice")], &provider), Err(SecureStoreError::AlreadyExists)));
+        assert!(matches!(
+            create(&path, &[account("alice")], &provider),
+            Err(SecureStoreError::AlreadyExists)
+        ));
         assert_eq!(fs::read(&path).unwrap(), b"existing");
         let _ = fs::remove_file(path);
     }
@@ -316,10 +324,16 @@ mod tests {
     #[test]
     fn missing_platform_key_fails_closed_without_modifying_vault() {
         let path = test_path();
-        let provider = TestProvider { key: [0xA5; 32], available: true };
+        let provider = TestProvider {
+            key: [0xA5; 32],
+            available: true,
+        };
         create(&path, &[account("alice")], &provider).unwrap();
         let before = fs::read(&path).unwrap();
-        let unavailable = TestProvider { key: [0xA5; 32], available: false };
+        let unavailable = TestProvider {
+            key: [0xA5; 32],
+            available: false,
+        };
         assert!(load(&path, &unavailable).is_err());
         assert!(save(&path, &[account("bob")], &unavailable).is_err());
         assert_eq!(fs::read(&path).unwrap(), before);
@@ -329,7 +343,10 @@ mod tests {
     #[test]
     fn ciphertext_tampering_is_rejected() {
         let path = test_path();
-        let provider = TestProvider { key: [0xA5; 32], available: true };
+        let provider = TestProvider {
+            key: [0xA5; 32],
+            available: true,
+        };
         create(&path, &[account("alice")], &provider).unwrap();
         let mut bytes = fs::read(&path).unwrap();
         *bytes.last_mut().unwrap() ^= 0x40;

@@ -199,7 +199,7 @@ pub fn load<P: DekKeyProvider>(
     let bytes = read_container(path)?;
     let (wrapped, encrypted) = decode_container(&bytes)?;
     let mut dek = provider.unwrap_dek(wrapped)?;
-    let mut payload = vault::open(encrypted, &dek);
+    let payload = vault::open(encrypted, &dek);
     dek.zeroize();
     let mut payload = payload?;
     let accounts = store::decode_accounts(&payload);

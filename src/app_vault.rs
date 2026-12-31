@@ -368,8 +368,12 @@ mod tests {
     fn local_search_filters_issuer_and_account_without_exposing_secrets() {
         let path = path();
         let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
-        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
-        session.import_uri("otpauth://totp/Other:bob?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+        session
+            .import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP")
+            .unwrap();
+        session
+            .import_uri("otpauth://totp/Other:bob?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+            .unwrap();
 
         let by_issuer = session.display_summary_filtered(59, "EXAMPLE");
         assert!(by_issuer.contains("alice"));
@@ -377,7 +381,10 @@ mod tests {
         let by_name = session.display_summary_filtered(59, "BOB");
         assert!(by_name.contains("bob"));
         assert!(!by_name.contains("alice"));
-        assert_eq!(session.display_summary_filtered(59, "missing"), "No matching accounts");
+        assert_eq!(
+            session.display_summary_filtered(59, "missing"),
+            "No matching accounts"
+        );
         assert!(!by_name.contains("JBSWY3DPEHPK3PXP"));
         let _ = fs::remove_file(path);
     }
@@ -387,8 +394,12 @@ mod tests {
         let path = path();
         let provider = TestProvider([0xA7; 32]);
         let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
-        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
-        session.import_uri("otpauth://totp/Other:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+        session
+            .import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP")
+            .unwrap();
+        session
+            .import_uri("otpauth://totp/Other:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+            .unwrap();
 
         assert!(matches!(
             session.remove_account(None, "alice"),

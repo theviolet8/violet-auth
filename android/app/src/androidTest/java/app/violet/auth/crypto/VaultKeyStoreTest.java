@@ -65,6 +65,10 @@ public final class VaultKeyStoreTest {
         assertThrows(GeneralSecurityException.class, () -> keyStore.unwrapDek(new byte[12]));
 
         byte[] malformed = new byte[66];
+        malformed[0] = 'V';
+        malformed[1] = 'A';
+        malformed[2] = 'K';
+        malformed[3] = 'W';
         malformed[4] = 2;
         malformed[5] = 12;
         assertThrows(GeneralSecurityException.class, () -> keyStore.unwrapDek(malformed));

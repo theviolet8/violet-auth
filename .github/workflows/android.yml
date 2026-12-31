@@ -5,10 +5,12 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  rust-host-tests:
+  format-rust:
     runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
     steps:
       - name: Checkout SHA-256 repository
         env:
@@ -18,7 +20,46 @@ jobs:
           git init --object-format=sha256
           git remote add origin "https://github.com/$REPOSITORY.git"
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin main
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "${{ github.sha }}"
+          git checkout -B work FETCH_HEAD
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Format Rust sources
+        if: github.event_name != 'pull_request'
+        run: cargo fmt --all
+      - name: Check formatting on pull requests
+        if: github.event_name == 'pull_request'
+        run: cargo fmt --all -- --check
+      - name: Commit formatter output
+        id: commit
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git add src/*.rs
+            git commit -m "style: apply rustfmt to Rust sources"
+            AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_HEADER" push origin HEAD:main
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  rust-host-tests:
+    needs: format-rust
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout formatted commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ needs.format-rust.outputs.commit }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/$REPOSITORY.git"
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$SOURCE_COMMIT"
           git checkout -B main FETCH_HEAD
       - name: Install native build dependencies
         run: |
@@ -26,26 +67,25 @@ jobs:
           sudo apt-get install -y pkg-config libfontconfig1-dev
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-      - name: Check Rust formatting
-        id: rustfmt
+      - name: Verify Rust formatting
         run: cargo fmt --all -- --check
-      # Keep unit-test diagnostics available even while the formatting gate is red.
       - name: Run host unit tests
-        if: always() && steps.rustfmt.outcome != 'skipped'
         run: cargo test --lib
 
   android-arm64:
+    needs: format-rust
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout SHA-256 repository
+      - name: Checkout formatted commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ needs.format-rust.outputs.commit }}
         run: |
           git init --object-format=sha256
           git remote add origin "https://github.com/$REPOSITORY.git"
           AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin main
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH_HEADER" fetch --no-tags --depth=1 origin "$SOURCE_COMMIT"
           git checkout -B main FETCH_HEAD
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

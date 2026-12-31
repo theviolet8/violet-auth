@@ -1,0 +1,20 @@
+[package]
+name = "violet-auth"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "Offline-first Android authenticator"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+slint = { version = "1.19.0", default-features = false, features = ["backend-android-activity-06", "renderer-skia"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

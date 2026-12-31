@@ -4,36 +4,49 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M0 — repository bootstrap and initial planning
-- Status: M0 documentation checkpoint complete; initial implementation not started
+- Milestone: M1 — Android build spike
+- Status: scaffold and CI pipeline committed; first CI build pending
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
-- Latest content commit before this progress update: `5fbcb4038b39e766c37786b9142681282bf8acf2987e6eb7bddd7e9163946415`
+- Slint remains the selected UI candidate after checking its current Rust Android documentation.
+- No APK has been built or runtime-tested yet.
 
 ## Product direction
 
 - Android-first, offline-first authenticator.
 - Rust for OTP, domain, cryptography, and storage logic.
-- Slint is the initial lightweight UI candidate; validate with an Android vertical slice before committing to it. Kotlin shell + Rust core/JNI is the fallback.
+- Slint is the initial UI; the Android vertical slice is being validated before production feature work.
 - MVP: secure local TOTP flow. HOTP and broad import support follow after the core is stable.
-- Target Android 16 and 17; verify actual API levels and SDK/toolchain support before pinning values.
+- Android 16 is API 36; Android 17 is API 37. Initial stable CI baseline compiles against API 36.
 - No telemetry, cloud sync, or account system in MVP.
 
-## Research
+## M1 implementation
 
-Read [docs/research.md](docs/research.md). Reference projects:
-- Aegis — Android UX and encrypted vault reference.
-- Ghost Auth — Rust authenticator architecture reference.
-- Secura — supplementary Rust authenticator reference.
+- [x] Rust cdylib crate with Slint 1.19 Android backend entry point.
+- [x] Minimal Violet Auth placeholder screen.
+- [x] Android NativeActivity manifest and Gradle packaging project.
+- [x] arm64-v8a GitHub Actions build workflow.
+- [x] Record SDK/NDK/API decisions and compatibility caveats in docs/android-build-spike.md.
+- [ ] Confirm first CI build succeeds and resolve any failures.
+- [ ] Install and smoke-test on Android 16 (API 36).
+- [ ] Install and smoke-test on Android 17 (API 37).
 
-Clean-room implementation only. Do not copy source code, branding, assets, screenshots, or private APIs.
+## Toolchain baseline
+
+- Slint: 1.19.x (backend-android-activity-06, Skia renderer)
+- Rust target: aarch64-linux-android
+- Android NDK: r30 (30.0.16248370)
+- compileSdk / targetSdk: 36
+- minSdk: 26
+- Java: 17
+- Android Gradle Plugin: 9.4.0 / Gradle 9.6.0
 
 ## Planned milestones
 
 | Milestone | Scope | Status |
 |---|---|---|
 | M0 | Repo docs, research, recon, architecture, security model | Complete |
-| M1 | Validate Rust + Slint Android build and SDK/NDK matrix | Pending |
+| M1 | Rust + Slint Android scaffold and CI build spike | In progress |
 | M2 | OTP core and otpauth URI parser with RFC tests | Pending |
 | M3 | Vault threat model, cryptographic prototype and review | Pending |
 | M4 | Add account → encrypted persistence → live TOTP → copy | Pending |
@@ -41,32 +54,23 @@ Clean-room implementation only. Do not copy source code, branding, assets, scree
 | M6 | Encrypted backup/restore and selected imports | Pending |
 | M7 | CI hardening, signed APK release and security review | Pending |
 
-## Implementation matrix
-
-- [ ] Rust workspace and crate boundaries
-- [ ] RFC 4226/6238 OTP tests
-- [ ] Strict otpauth URI parsing
-- [ ] Encrypted local vault
-- [ ] Android Keystore integration
-- [ ] Biometric unlock with safe fallback
-- [ ] Manual account entry and QR scanning
-- [ ] Search, countdown, copy, edit/delete
-- [ ] Light/dark/AMOLED themes and accessibility
-- [ ] Auto-lock and clipboard cleanup (best effort)
-- [ ] Encrypted backup/restore
-- [ ] GitHub Actions CI and APK artifacts
-- [ ] Signed release workflow
-
 ## Security gates
 
 Never claim production readiness without independent review. Do not invent cryptography. Use maintained, vetted crates; document KDF, AEAD, nonce, key lifecycle, backup, and recovery decisions. Never log secrets or commit real OTP seeds, vaults, signing keys, or passwords. Debug APKs must be clearly labeled and must not be presented as production releases.
 
+## Current limitations
+
+- The CI pipeline has not executed yet; dependency or Gradle compatibility issues may require adjustments.
+- Android 17 API 37 is documented, but the initial stable build lane targets API 36. Runtime compatibility must be verified on API 37.
+- QR scanning, Android Keystore integration, biometric authentication, OTP generation and persistence are not implemented in this scaffold checkpoint.
+- Local Android SDK/NDK and emulator build were not available/used in this session.
+
 ## Next actions
 
-1. Validate the current Slint Android guide and toolchain by building a minimal app.
-2. Record exact Rust, Slint, Android SDK, NDK, compileSdk, targetSdk, and minSdk versions based on a successful build.
-3. If Slint's Android integration is not reliable, evaluate a Kotlin shell with Rust core through JNI.
-4. Implement OTP primitives using RFC test vectors before designing the production vault.
+1. Inspect and fix the first GitHub Actions Android build result.
+2. Verify launch on API 36 and API 37 emulators/devices.
+3. If Slint's NativeActivity integration is sound, implement RFC 4226/6238 OTP primitives and known-answer tests.
+4. Add strict otpauth URI parsing before starting the vault.
 
 ## Handoff reading order
 
@@ -76,6 +80,7 @@ Never claim production readiness without independent review. Do not invent crypt
 4. replica/recon.md
 5. docs/architecture.md
 6. docs/security-model.md
-7. docs/handoff.md
+7. docs/android-build-spike.md
+8. docs/handoff.md
 
 At every checkpoint, record completed work, files changed, commands and test results, blockers, commit SHA, and the exact next action.

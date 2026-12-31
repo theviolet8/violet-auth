@@ -128,16 +128,10 @@ slint::slint! {
                         padding: 22px;
                         spacing: 12px;
                         Text {
-                            text: "No accounts yet";
+                            text: root.account-summary;
                             color: rgb(241, 246, 243);
                             font-size: 20px;
                             font-weight: 600;
-                            horizontal-alignment: center;
-                        }
-                        Text {
-                            text: "Add an authenticator account to see your one-time codes here.";
-                            color: rgb(182, 201, 191);
-                            font-size: 14px;
                             horizontal-alignment: center;
                             wrap: word-wrap;
                         }
@@ -154,12 +148,6 @@ slint::slint! {
                     font-size: 12px;
                     horizontal-alignment: center;
                 }
-                Text {
-                    text: root.account-summary;
-                    color: rgb(241, 246, 243);
-                    font-size: 15px;
-                    horizontal-alignment: center;
-                }
                 Rectangle {
                     background: rgb(19, 132, 94);
                     border-radius: 14px;
@@ -173,6 +161,9 @@ slint::slint! {
                         font-weight: 600;
                         horizontal-alignment: center;
                         vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => { root.add-account-requested(root.account-uri); }
                     }
                 }
                 Text {

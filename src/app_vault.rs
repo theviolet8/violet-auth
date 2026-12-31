@@ -139,15 +139,46 @@ impl<P: DekKeyProvider> VaultSession<P> {
         Ok(())
     }
 
-    /// Produces display-only account labels and current OTP values. No secrets
-    /// are included in this string.
-    pub fn display_summary(&self, unix_time: u64) -> String {
-        if self.accounts.is_empty() {
-            return "No accounts yet".to_owned();
+    /// Removes one account identified by its exact issuer/account pair.
+    /// If the issuer is omitted, the account name must be globally unique.
+    /// The account is restored in memory if encrypted persistence fails.
+    pub fn remove_account(
+        &mut self,
+        issuer: Option<&str>,
+        account_name: &str,
+    ) -> Result<(), AppVaultError> {
+        let mut matches = self.accounts.iter().enumerate().filter(|(_, account)| {
+            account.account_name == account_name
+                && issuer.is_none_or(|expected| account.issuer.as_deref() == Some(expected))
+        });
+        let index = matches
+            .next()
+            .map(|(index, _)| index)
+            .ok_or(AppVaultError::AccountNotFound)?;
+        if matches.next().is_some() {
+            return Err(AppVaultError::AmbiguousAccount);
         }
+        let removed = self.accounts.remove(index);
+        if let Err(error) = secure_store::save(&self.path, &self.accounts, &self.provider) {
+            self.accounts.insert(index, removed);
+            return Err(AppVaultError::Storage(error));
+        }
+        Ok(())
+    }
 
-        self.accounts
-            .iter()
+    /// Produces display-only account labels and current OTP values. No secrets
+    /// are included. Search is local and case-insensitive across issuer/name.
+    pub fn display_summary_filtered(&self, unix_time: u64, query: &str) -> String {
+        let query = query.trim().to_lowercase();
+        let visible = self.accounts.iter().filter(|account| {
+            query.is_empty()
+                || account.account_name.to_lowercase().contains(&query)
+                || account
+                    .issuer
+                    .as_deref()
+                    .is_some_and(|issuer| issuer.to_lowercase().contains(&query))
+        });
+        let rows = visible
             .map(|account| {
                 let label = match account.issuer.as_deref() {
                     Some(issuer) => format!("{issuer} · {}", account.account_name),
@@ -180,8 +211,20 @@ impl<P: DekKeyProvider> VaultSession<P> {
                 };
                 format!("{label}\n{code}{expiry}")
             })
-            .collect::<Vec<_>>()
-            .join("\n\n")
+            .collect::<Vec<_>>();
+        if rows.is_empty() {
+            if self.accounts.is_empty() {
+                "No accounts yet".to_owned()
+            } else {
+                "No matching accounts".to_owned()
+            }
+        } else {
+            rows.join("\n\n")
+        }
+    }
+
+    pub fn display_summary(&self, unix_time: u64) -> String {
+        self.display_summary_filtered(unix_time, "")
     }
 }
 
@@ -318,6 +361,51 @@ mod tests {
             Err(AppVaultError::NotHotp)
         ));
         assert!(session.advance_hotp("bob").is_ok());
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn local_search_filters_issuer_and_account_without_exposing_secrets() {
+        let path = path();
+        let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
+        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        session.import_uri("otpauth://totp/Other:bob?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+
+        let by_issuer = session.display_summary_filtered(59, "EXAMPLE");
+        assert!(by_issuer.contains("alice"));
+        assert!(!by_issuer.contains("bob"));
+        let by_name = session.display_summary_filtered(59, "BOB");
+        assert!(by_name.contains("bob"));
+        assert!(!by_name.contains("alice"));
+        assert_eq!(session.display_summary_filtered(59, "missing"), "No matching accounts");
+        assert!(!by_name.contains("JBSWY3DPEHPK3PXP"));
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn account_removal_persists_and_requires_unambiguous_identity() {
+        let path = path();
+        let provider = TestProvider([0xA7; 32]);
+        let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
+        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        session.import_uri("otpauth://totp/Other:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+
+        assert!(matches!(
+            session.remove_account(None, "alice"),
+            Err(AppVaultError::AmbiguousAccount)
+        ));
+        session.remove_account(Some("Example"), "alice").unwrap();
+        assert_eq!(session.account_count(), 1);
+        drop(session);
+
+        let reopened = VaultSession::open_or_create(&path, provider).unwrap();
+        let summary = reopened.display_summary(59);
+        assert!(summary.contains("Other · alice"));
+        assert!(!summary.contains("Example · alice"));
+        assert!(matches!(
+            reopened.remove_account(Some("Missing"), "alice"),
+            Err(AppVaultError::AccountNotFound)
+        ));
         let _ = fs::remove_file(path);
     }
 

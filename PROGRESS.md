@@ -325,3 +325,13 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Important audit boundary: the secure lifecycle is currently a Rust module API and is not yet connected to the Slint account UI or invoked by the Android app. Android Keystore runtime behavior and instrumentation tests still require emulator/device execution. No claim of end-to-end production vault protection or release readiness.
 - Android minimum remains API 26 (Android 8). No network permission, cloud sync, or biometric dependency added.
 - Changes are committed in the M7.3 implementation sequence beginning with `865dea2c...`; CI verification is pending. Next gate: inspect and fix every formatter, host-test, Android cross-build, and Gradle result before expanding functionality; then connect this lifecycle to app account flows and execute instrumentation/device tests.
+
+
+## 2026-12-31 — M7.3 CI failure diagnosis and corrections
+
+- Inspected failed GitHub Actions runs #107–#112 rather than treating them as generic workflow failures.
+- Root cause in #110–#112 Rust host tests and Android ARM64 native compilation: `src/secure_store.rs` used `?` on `vault::seal/open` results, but `SecureStoreError` did not implement `From<VaultError>`. Added an explicit `Vault(VaultError)` variant and conversion. Removed an unnecessary mutable file binding.
+- M7.2 JNI audit follow-up: the current source had regressed to clearing the Java plaintext DEK byte array only after successful JNI conversion. Updated `src/key_provider.rs` to attempt Java-side clearing on both success and conversion failure, clearing a pending JNI exception before the cleanup call and clearing any cleanup exception. This remains best-effort; ART/JNI transient copies cannot be guaranteed erased.
+- Run #106 passed but predates the secure-store module being wired into the crate; it is not evidence that M7.3 compiled. Runs #107–#109 had formatter sequencing/commit failures. Runs #110–#112 passed formatting but failed both host and Android compilation on the missing `From<VaultError>` conversion. The exact failure has been corrected in subsequent commits.
+- New corrective commits: `b16c92e6...` (vault error conversion) and `cdaca2f4...` (JNI plaintext cleanup).
+- M7.3 remains **not validated** until a workflow containing both corrections completes with all three jobs green. No Android runtime test has been run. Do not wire this module into account UI or claim end-to-end protection until CI and the subsequent integration/device gates pass.

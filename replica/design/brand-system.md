@@ -46,3 +46,8 @@ The supplied source artwork contains a centered VA monogram above a wordmark and
 ## Accessibility
 
 Text contrast must be checked on final rendered colors. Gold is not used for long body copy. Motion is decorative and must remain nonessential; the app must remain understandable with Android animations disabled.
+
+
+## Implementation status — 2026-12-31
+
+The emerald/gold visual direction is reflected in Android resources and the Slint UI scaffold. The launcher mark remains a vector approximation of the VA monogram rather than a verified final crop of supplied artwork. Splash animation is authored but its appearance and timing have not been verified on a physical device or emulator. The UI is still summary-oriented; the full account-card design above remains a design target.

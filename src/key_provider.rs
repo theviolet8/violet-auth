@@ -89,6 +89,24 @@ mod android {
             }
         }
 
+        /// Copies an OTP code through Android's system clipboard service.
+        pub fn copy_otp(code: &str) -> Result<(), KeyProviderError> {
+            Self::with_env(|env| {
+                let class = Self::local_class(env)?;
+                let value = env.new_string(code).map_err(|_| KeyProviderError::PlatformFailure)?;
+                env.call_static_method(
+                    class,
+                    "bridgeCopyOtp",
+                    "(Ljava/lang/String;)V",
+                    &[JValue::Object(&value)],
+                ).map_err(|_| {
+                    let _ = env.exception_clear();
+                    KeyProviderError::PlatformFailure
+                })?;
+                Ok(())
+            })
+        }
+
         /// Resolves the app-private no-backup directory supplied by Android.
         pub fn vault_path() -> Result<PathBuf, KeyProviderError> {
             Self::with_env(|env| {

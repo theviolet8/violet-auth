@@ -55,3 +55,8 @@ Test both clean install and upgrade, process death, background/foreground, rotat
 - Only arm64-v8a native binaries are currently built.
 - No successful CI build or emulator/device test has been confirmed.
 - The API 26–37 compatibility requirement is a target, not a verified result.
+
+
+## Current selected build configuration — 2026-12-31
+
+The API 37 compile/target values described in the original proposal are not the current CI configuration. Verified build settings are **minSdk 26, compileSdk 36, targetSdk 36**, NDK 30.0.16248370, Java 17, Gradle 9.6.0, ABI arm64-v8a. API 37 remains a future upgrade/validation item. Actions run #154 passed compilation and APK packaging only; runtime compatibility across Android 8–17 is not yet established.

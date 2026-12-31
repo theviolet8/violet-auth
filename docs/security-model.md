@@ -32,3 +32,8 @@ Before production: external security review or clear disclosure of its absence; 
 ## Limitations
 
 No app can protect secrets from a fully compromised operating system while unlocked. Root detection is not a security boundary. Biometrics are a convenience gate, not a substitute for sound key management.
+
+
+## Current security implementation notes — M7.11
+
+Implemented controls include XChaCha20-Poly1305 vault payload encryption, Android Keystore AES-GCM wrapping of a random DEK, bounded container parsing, authentication failure handling, app-private no-backup storage, secret-redacted account projections, and best-effort zeroization. This is a prototype, not a security certification. Backup passphrase/KDF flow, complete unlock/auto-lock and biometric UX, recovery/migration review, independent audit, and runtime device validation remain outstanding. Clipboard contents may be retained by the OS or other apps; clipboard erasure cannot be guaranteed.

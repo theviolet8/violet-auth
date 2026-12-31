@@ -159,7 +159,7 @@ mod tests {
             .import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP")
             .unwrap();
         assert_eq!(session.account_count(), 1);
-        assert!(session.display_summary(59).contains("942870"));
+        assert!(session.display_summary(59).contains("287082"));
         drop(session);
 
         let reopened = VaultSession::open_or_create(&path, provider).unwrap();

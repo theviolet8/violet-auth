@@ -6,7 +6,7 @@
 
 use crate::key_provider::{DekKeyProvider, KeyProviderError};
 use crate::store::{self, StoreError};
-use crate::vault::{self, MAX_PLAINTEXT_LEN};
+use crate::vault::{self, VaultError, MAX_PLAINTEXT_LEN};
 use getrandom::fill as random_fill;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -24,6 +24,7 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 pub enum SecureStoreError {
     Store(StoreError),
     KeyProvider(KeyProviderError),
+    Vault(VaultError),
     Io(std::io::Error),
     InvalidContainer,
     AlreadyExists,
@@ -37,6 +38,11 @@ impl From<StoreError> for SecureStoreError {
 impl From<KeyProviderError> for SecureStoreError {
     fn from(value: KeyProviderError) -> Self {
         Self::KeyProvider(value)
+    }
+}
+impl From<VaultError> for SecureStoreError {
+    fn from(value: VaultError) -> Self {
+        Self::Vault(value)
     }
 }
 impl From<std::io::Error> for SecureStoreError {
@@ -105,7 +111,7 @@ fn read_container(path: &Path) -> Result<Vec<u8>, SecureStoreError> {
     if metadata.len() as usize > MAX_FILE {
         return Err(SecureStoreError::InvalidContainer);
     }
-    let mut file = OpenOptions::new().read(true).open(path)?;
+    let file = OpenOptions::new().read(true).open(path)?;
     let mut bytes = Vec::with_capacity(metadata.len() as usize);
     file.take((MAX_FILE + 1) as u64).read_to_end(&mut bytes)?;
     if bytes.len() > MAX_FILE {

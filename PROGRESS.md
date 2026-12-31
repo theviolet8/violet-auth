@@ -264,3 +264,6 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Workflow change committed as `532b64c005618a8b90f9845043f74044e63946df47efe48d3fcecfde1bf63787`.
 - Verification is pending: this commit has just been pushed. Do not mark formatting, tests, or Android build as green until the new workflow run completes. The formatter job requires repository Actions token permission to write contents; if that permission is unavailable, its logs will identify the blocker.
 - Android support scope remains minSdk 26 (Android 8); no Android 17/API 37 targeting work is required.
+
+
+- Follow-up run #79 confirmed `cargo fmt --all` successfully formatted all five Rust source files (5 files changed, 253 insertions, 67 deletions). The formatter commit push was rejected because a concurrent documentation commit had advanced `main` after the formatter job's checkout. Updated the formatter step to fetch the latest `main`, rebase its formatting commit, and then push. This is a CI race-condition correction; the dependent validation jobs were correctly skipped because the formatting commit was not published. Awaiting the next run to verify the rebase/push and downstream checks.

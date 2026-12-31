@@ -197,6 +197,8 @@ pub fn android_main(app: slint::android::AndroidApp) {
     });
 
     let provider = AndroidKeyProvider;
+    // Keep the repeated timer alive for the full UI event-loop lifetime.
+    let mut refresh_timer = slint::Timer::default();
     let session_result = AndroidKeyProvider::wait_until_initialized(Duration::from_secs(5))
         .and_then(|()| {
             AndroidKeyProvider::vault_path()
@@ -215,7 +217,6 @@ pub fn android_main(app: slint::android::AndroidApp) {
 
                 // Recompute TOTP values once per second. HOTP values remain
                 // stable until their counter is explicitly advanced.
-                let mut refresh_timer = slint::Timer::default();
                 let weak_refresh = ui.as_weak();
                 let session_for_refresh = Rc::clone(&session);
                 refresh_timer.start(

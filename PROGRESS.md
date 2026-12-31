@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M7.1 — Android Keystore Java adapter authored; CI/device validation pending
-- Status: Prior CI baseline #81 was fully green. M7.1 adds an Android Keystore AES-256-GCM DEK wrapper, instrumentation tests, and CI compilation of the Android test APK. The new workflow run has not yet been inspected. JNI/Rust integration and runtime Keystore tests remain pending.
+- Milestone: M7.8 — TOTP expiration countdown added; CI validation pending
+- Status: Run #141 is green across formatter, Rust host tests, Android ARM64 native build, Gradle debug APK, and AndroidTest APK packaging. M7.8 adds a tested TOTP remaining-time helper and displays expiry seconds alongside each TOTP code in the refreshed account summary. The new commits still require their own CI run. Android runtime/device testing remains outstanding.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -376,3 +376,14 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Moved the repeated timer to the Android entry-point scope so it remains alive for the full UI event loop. Final verification: GitHub Actions run #134 (ID `52968715546`) completed successfully across formatter, Rust host tests, Android ARM64 native build, Gradle debug APK assembly, and Android instrumentation APK packaging.
 - Current limitations: the UI does not yet expose HOTP advance or clipboard-copy controls; QR scanning, account search, backup/export/import, biometric unlock, and auto-lock remain outstanding. No Android emulator/physical-device runtime test has been executed. Android 8/API 26 and newer compatibility is still a declared target plus build configuration, not verified device coverage.
 - Next milestone: implement per-account UI rows and safe clipboard copy, wire an explicit HOTP advance control to the persisted session method, then add focused UI/logic tests. Keep clipboard data out of logs and clear copied OTP values only where the Android clipboard API permits; do not promise that external clipboard managers cannot retain them.
+
+
+## 2026-12-31 — M7.8 TOTP expiry countdown
+
+- Added `totp_remaining_seconds(unix_time, period)` in `src/otp.rs`. It rejects a zero period and reports a full period at an exact time-step boundary, then counts down to the next TOTP rotation.
+- Added deterministic boundary tests at 0, 1, 29, 30, 59, and 60 seconds, plus the zero-period negative case.
+- Updated `VaultSession::display_summary` so TOTP account summaries include an expiry indicator (for example, “expires in 12s”). HOTP summaries do not show a time-based expiry because HOTP is counter-driven.
+- The existing Android one-second refresh timer updates the displayed countdown without adding another timer.
+- CI evidence before these changes: run #141 (ID `52973127872`) passed formatter, Rust host tests, Android ARM64 native build, Gradle debug APK assembly, and AndroidTest APK packaging. This does not validate the new M7.8 commits; their own workflow run must be inspected.
+- No Android emulator or physical-device tests have been performed. QR scanning, editable per-account cards, search, delete, backup/restore, biometric unlock, and auto-lock remain outstanding.
+- Next: inspect CI for M7.8, then build a real per-account list/selection UX and add focused tests for account operations before proceeding to QR scanning.

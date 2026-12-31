@@ -1,0 +1,38 @@
+# Violet Auth
+
+A lightweight, privacy-first Android authenticator with a Rust core.
+
+> **Early development:** not production-ready. Do not store critical accounts until the vault, backup/restore, and release process have been reviewed.
+
+## Goals
+
+- Offline-first TOTP authenticator, with HOTP considered after the MVP.
+- Encrypted local storage and Android Keystore-backed key protection.
+- Modern, accessible Android UI with light, dark, and AMOLED themes.
+- Android 16/17 compatibility, verified against available SDK/toolchain versions.
+- Automated CI and APK artifacts through GitHub Actions.
+- A continuously updated `PROGRESS.md` for reliable AI-agent handoff.
+
+## Status
+
+Research and architecture planning. No production-ready vault or APK exists yet. See [PROGRESS.md](PROGRESS.md).
+
+## Clean-room references
+
+- [Aegis](https://github.com/beemdevelopment/Aegis) — Android authenticator UX and vault reference.
+- [Ghost Auth](https://github.com/KestrelAS/ghost-auth) — Rust-based authenticator architecture reference.
+- [Secura](https://github.com/jesperrichert/Secura) — supplementary Rust authenticator reference.
+
+Violet Auth is an independent clean-room implementation. No source code or assets are copied from these projects.
+
+## Planned stack
+
+Rust workspace for OTP/domain/crypto/storage; Slint as the initial lightweight UI candidate, subject to an Android build spike. A native Kotlin shell with Rust core remains the fallback if platform integration proves more reliable.
+
+## Security
+
+Do not post OTP seeds, recovery codes, passwords, or vault files in issues. See [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache-2.0 is proposed; confirm before the first distributable release.

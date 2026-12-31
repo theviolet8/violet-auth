@@ -29,6 +29,17 @@ impl From<SecureStoreError> for AppVaultError {
     }
 }
 
+
+/// Safe, secret-free projection used by the account-card UI.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountCard {
+    pub issuer: String,
+    pub account_name: String,
+    pub code: String,
+    pub kind: String,
+    pub expiry: String,
+}
+
 /// Owns the in-memory account list for one opened vault.
 pub struct VaultSession<P: DekKeyProvider> {
     path: PathBuf,
@@ -164,6 +175,85 @@ impl<P: DekKeyProvider> VaultSession<P> {
             return Err(AppVaultError::Storage(error));
         }
         Ok(())
+    }
+
+
+    /// Renames an account using its exact current issuer/name identity.
+    /// OTP parameters and secret bytes are left untouched. The change is
+    /// persisted before success; on failure the original labels are restored.
+    pub fn rename_account(
+        &mut self,
+        current_issuer: Option<&str>,
+        current_name: &str,
+        new_issuer: Option<&str>,
+        new_name: &str,
+    ) -> Result<(), AppVaultError> {
+        let new_name = new_name.trim();
+        if new_name.is_empty() {
+            return Err(AppVaultError::AccountNotFound);
+        }
+        let mut matches = self.accounts.iter().enumerate().filter(|(_, account)| {
+            account.account_name == current_name
+                && account.issuer.as_deref() == current_issuer
+        });
+        let index = matches.next().map(|(index, _)| index)
+            .ok_or(AppVaultError::AccountNotFound)?;
+        if matches.next().is_some() {
+            return Err(AppVaultError::AmbiguousAccount);
+        }
+        if self.accounts.iter().enumerate().any(|(other_index, account)| {
+            other_index != index
+                && account.account_name == new_name
+                && account.issuer.as_deref() == new_issuer
+        }) {
+            return Err(AppVaultError::DuplicateAccount);
+        }
+
+        let old_issuer = self.accounts[index].issuer.clone();
+        let old_name = self.accounts[index].account_name.clone();
+        self.accounts[index].issuer = new_issuer.map(str::to_owned);
+        self.accounts[index].account_name = new_name.to_owned();
+        if let Err(error) = secure_store::save(&self.path, &self.accounts, &self.provider) {
+            self.accounts[index].issuer = old_issuer;
+            self.accounts[index].account_name = old_name;
+            return Err(AppVaultError::Storage(error));
+        }
+        Ok(())
+    }
+
+    /// Returns one display card per matching account, with issuer/name kept
+    /// as separate fields so duplicate account names remain distinguishable.
+    /// Secret material is never copied into the projection.
+    pub fn account_cards(&self, unix_time: u64, query: &str) -> Vec<AccountCard> {
+        let query = query.trim().to_lowercase();
+        self.accounts.iter().filter(|account| {
+            query.is_empty()
+                || account.account_name.to_lowercase().contains(&query)
+                || account.issuer.as_deref()
+                    .is_some_and(|issuer| issuer.to_lowercase().contains(&query))
+        }).map(|account| {
+            let (code, expiry) = match account.kind {
+                OtpKind::Totp => {
+                    let period = account.period.unwrap_or(30);
+                    let code = totp(&account.secret, unix_time, period, account.digits, account.algorithm)
+                        .unwrap_or_else(|_| "------".to_owned());
+                    let remaining = totp_remaining_seconds(unix_time, period).unwrap_or(0);
+                    (code, format!("Expires in {remaining}s"))
+                }
+                OtpKind::Hotp => (
+                    hotp(&account.secret, account.counter.unwrap_or(0), account.digits, account.algorithm)
+                        .unwrap_or_else(|_| "------".to_owned()),
+                    format!("HOTP · counter {}", account.counter.unwrap_or(0)),
+                ),
+            };
+            AccountCard {
+                issuer: account.issuer.clone().unwrap_or_else(|| "Unknown issuer".to_owned()),
+                account_name: account.account_name.clone(),
+                code,
+                kind: if account.kind == OtpKind::Totp { "TOTP".to_owned() } else { "HOTP".to_owned() },
+                expiry,
+            }
+        }).collect()
     }
 
     /// Produces display-only account labels and current OTP values. No secrets
@@ -417,6 +507,49 @@ mod tests {
             reopened.remove_account(Some("Missing"), "alice"),
             Err(AppVaultError::AccountNotFound)
         ));
+        let _ = fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn account_cards_keep_duplicate_names_distinct_and_redact_secrets() {
+        let path = path();
+        let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
+        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        session.import_uri("otpauth://hotp/Other:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=4").unwrap();
+        let cards = session.account_cards(59, "");
+        assert_eq!(cards.len(), 2);
+        assert_eq!(cards[0].issuer, "Example");
+        assert_eq!(cards[1].issuer, "Other");
+        assert!(cards.iter().all(|card| card.account_name == "alice"));
+        assert!(format!("{cards:?}").find("JBSWY3DPEHPK3PXP").is_none());
+        let filtered = session.account_cards(59, "OTHER");
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].issuer, "Other");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn rename_uses_exact_issuer_identity_and_persists() {
+        let path = path();
+        let provider = TestProvider([0xA7; 32]);
+        let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
+        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        session.import_uri("otpauth://totp/Other:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+        session.rename_account(Some("Example"), "alice", Some("Example Corp"), "work").unwrap();
+        assert!(matches!(
+            session.rename_account(Some("Other"), "alice", Some("Example Corp"), "work"),
+            Err(AppVaultError::DuplicateAccount)
+        ));
+        assert!(matches!(
+            session.rename_account(None, "alice", None, "personal"),
+            Err(AppVaultError::AccountNotFound)
+        ));
+        drop(session);
+        let reopened = VaultSession::open_or_create(&path, provider).unwrap();
+        let cards = reopened.account_cards(59, "");
+        assert!(cards.iter().any(|card| card.issuer == "Example Corp" && card.account_name == "work"));
+        assert!(cards.iter().any(|card| card.issuer == "Other" && card.account_name == "alice"));
         let _ = fs::remove_file(path);
     }
 

@@ -4,6 +4,7 @@ pub mod vault;
 pub mod store;
 
 slint::slint! {
+    #[edition = "1.19"]
     export component MainWindow inherits Window {
         title: "Violet Auth";
         preferred-width: 390px;

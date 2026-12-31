@@ -6,7 +6,7 @@
 
 use crate::key_provider::{DekKeyProvider, KeyProviderError};
 use crate::store::{self, StoreError};
-use crate::vault::{self, VaultError, MAX_PLAINTEXT_LEN};
+use crate::vault::{self, MAX_PLAINTEXT_LEN, VaultError};
 use getrandom::fill as random_fill;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};

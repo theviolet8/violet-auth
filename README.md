@@ -15,7 +15,7 @@ A lightweight, privacy-first Android authenticator with a Rust core.
 
 ## Status
 
-Research and architecture planning. No production-ready vault or APK exists yet. See [PROGRESS.md](PROGRESS.md).
+Early implementation: Rust OTP core, otpauth parser, Android/Slint scaffold, emerald-green brand system, and animated splash transition are in the repository. CI/device validation and secure vault implementation remain pending. See [PROGRESS.md](PROGRESS.md).
 
 ## Clean-room references
 

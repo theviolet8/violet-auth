@@ -26,7 +26,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 - Android-first, offline-first authenticator.
 - Rust for OTP, domain, cryptography, and storage logic.
-- Slint is the initial UI, pending CI and device validation.
+- Slint is the initial UI; CI compilation/packaging is green, device validation remains pending.
 - MVP: secure local TOTP flow; HOTP follows after core validation.
 - No telemetry, cloud sync, account system, or INTERNET permission in MVP.
 - Brand palette: deep emerald backgrounds, emerald action colors, gold VA identity accent. No violet UI accent.
@@ -58,7 +58,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 ## Pending validation and implementation
 
 - [x] SHA-256 checkout works; independent Rust host-test job passed in Actions run #67. [ ] Verify Android build after explicit Android platform environment fix.
-- [ ] Execute the new cases in replica/test-plan.md; current status is authored, not executed.
+- [ ] Complete the manual/device cases in replica/test-plan.md; the automated Rust unit tests ran (18 passed) in Actions #69.
 - [ ] Install and launch debug APK on a physical ARM64 device; then validate Android 8/API 26 through Android 17/API 37, including intermediate APIs.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge according to docs/android-keystore-bridge.md and test on API 26, 36 and 37.
@@ -74,7 +74,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - Slint: 1.19.x (backend-android-activity-06, Skia renderer)
 - Rust target: aarch64-linux-android
 - Android NDK: r30 (30.0.16248370)
-- compileSdk / targetSdk: 37
+- compileSdk / targetSdk: 36 (API 37 package unavailable in CI at this checkpoint)
 - minSdk: 26
 - Java: 17
 - Android Gradle Plugin: 9.4.0 / Gradle 9.6.0
@@ -85,13 +85,13 @@ This file is the source of truth for the next contributor. Update and commit it 
 |---|---|---|
 | M0 | Repo docs, research, recon, architecture, security model | Complete |
 | M1 | Rust + Slint Android scaffold | CI debug ARM64 APK built; device validation pending |
-| M2 | HOTP/TOTP core and otpauth parser | Implemented; test execution pending |
+| M2 | HOTP/TOTP core and otpauth parser | 18 Rust unit tests passed in CI |
 | M2.1 | Emerald brand and animated splash | UI/tokens committed; device validation pending |
-| M3 | Android packaging and vault threat model | Design/config committed; build pending |
+| M3 | Android packaging and vault threat model | Debug ARM64 APK packaged in CI; device validation pending |
 | M4 | Android 8–17 policy and Rust AEAD vault prototype | CI compilation passed; Android runtime validation pending |
 | M5 | Bounded account serialization and encrypted file-store prototype | Host tests passed; Android runtime validation pending |
 | M5 | Android Keystore bridge and encrypted persistence | Pending |
-| M5.3 | Independent Rust host-test CI job and QA plan | Committed; CI run pending |
+| M5.3 | Independent Rust host-test CI job and QA plan | CI job green; 18 tests passed |
 | M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
 | M7 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
 | M8 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |
@@ -224,3 +224,12 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Added `docs/android-ci-validation.md` with the exact verified toolchain, artifact metadata, and explicit limits. Documentation commit: 7651e54f049524f381046a75df06e716fb1de4b8791b5d611657eb563999416b.
 - Important: successful CI packaging is not proof of app launch or runtime compatibility. No physical-device/emulator test has run. This is a debug APK, not a signed release. Android Keystore/JNI and real account-to-vault UI integration remain unimplemented.
 - Corrected this progress file's configuration statements: actual Android module uses minSdk 26, compileSdk 36, targetSdk 36. API 37 was not available in the runner's SDK package index at this checkpoint; Android 17 remains a required runtime compatibility target and SDK levels must be revisited when API 37 is available.
+
+
+## 2026-12-31 — M6.1 CI hygiene after first APK
+
+- Reviewed the full Rust host-test log from run #69: 18 tests passed, 0 failed. This includes RFC 4226/6238 vectors for SHA-1/SHA-256/SHA-512, parser validation, vault AEAD tests, account codec tests, wrong-key rejection, and ciphertext tamper rejection.
+- The compiler reported two non-fatal warnings: Slint macro language edition was implicit, and one local file binding used unnecessary `mut`. Updated `src/lib.rs` to declare Slint edition 1.19 and removed the unnecessary mutability in `src/store.rs`.
+- Added `cargo fmt --all -- --check` to the independent host CI lane before tests. This formatting gate is committed but has not yet been verified by a subsequent Actions run.
+- Commits: Slint edition `837dc265b22fb1daa5c7a4bebffa75f0b077a0a11292c76dd752ba916ed3d8a4`; store warning cleanup `ca0bb044a3ab4861a1c5f3e21db89bccca492161b528cc4d6660f1614bc02271`; formatting gate `eb852634805d497a5ac747a573314f3c785bf1a5d400fc37aff2cdddfb55909e`.
+- No new run is yet verified for the formatting-gate commit. Keep run #69 as the known-good build baseline.

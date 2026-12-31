@@ -5,10 +5,10 @@ This file is the source of truth for the next contributor. Update and commit it 
 ## Current checkpoint
 
 - Milestone: M0 — repository bootstrap and initial planning
-- Status: README committed; research and architecture documents are being added
+- Status: M0 documentation checkpoint complete; initial implementation not started
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
-- Last verified commit before this checkpoint: README bootstrap commit (see GitHub history)
+- Latest content commit before this progress update: `5fbcb4038b39e766c37786b9142681282bf8acf2987e6eb7bddd7e9163946415`
 
 ## Product direction
 
@@ -32,7 +32,7 @@ Clean-room implementation only. Do not copy source code, branding, assets, scree
 
 | Milestone | Scope | Status |
 |---|---|---|
-| M0 | Repo docs, research, recon, architecture, security model | In progress |
+| M0 | Repo docs, research, recon, architecture, security model | Complete |
 | M1 | Validate Rust + Slint Android build and SDK/NDK matrix | Pending |
 | M2 | OTP core and otpauth URI parser with RFC tests | Pending |
 | M3 | Vault threat model, cryptographic prototype and review | Pending |
@@ -63,11 +63,10 @@ Never claim production readiness without independent review. Do not invent crypt
 
 ## Next actions
 
-1. Finish M0 docs and mark the checkpoint complete.
-2. Validate the current Slint Android guide and toolchain by building a minimal app.
-3. Record exact Rust, Slint, Android SDK, NDK, compileSdk, targetSdk, and minSdk versions based on a successful build.
-4. If Slint's Android integration is not reliable, evaluate a Kotlin shell with Rust core through JNI.
-5. Implement OTP primitives using RFC test vectors before designing the production vault.
+1. Validate the current Slint Android guide and toolchain by building a minimal app.
+2. Record exact Rust, Slint, Android SDK, NDK, compileSdk, targetSdk, and minSdk versions based on a successful build.
+3. If Slint's Android integration is not reliable, evaluate a Kotlin shell with Rust core through JNI.
+4. Implement OTP primitives using RFC test vectors before designing the production vault.
 
 ## Handoff reading order
 

@@ -2,6 +2,7 @@ pub mod key_provider;
 pub mod otp;
 pub mod otpauth;
 pub mod store;
+pub mod secure_store;
 pub mod vault;
 
 slint::slint! {

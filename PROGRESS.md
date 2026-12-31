@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M5 — bounded account serialization and encrypted local-file persistence prototype
-- Status: API 26–37 compatibility configuration committed; AEAD envelope plus bounded account codec and atomic encrypted-file persistence authored; first CI run failed at checkout because the event commit SHA was not fetchable from origin; workflow now explicitly checks out main for a clean branch-based validation attempt
+- Milestone: M5.1 — encrypted store persistence test coverage and CI checkout remediation
+- Status: encrypted store test cases expanded; workflow checkout now explicitly targets main after the first run failed before checkout completed; next run/test execution remains unconfirmed
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -53,7 +53,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [x] Encrypted vault threat model and key-role proposal documented.
 - [x] Bounded account payload codec for TOTP/HOTP metadata and secret bytes.
 - [x] Atomic encrypted-file persistence prototype with size limits and authenticated load.
-- [x] Store tests authored for account round-trip, secret redaction, malformed payload and trailing bytes.
+- [x] Store tests authored for account round-trip, secret redaction, malformed payload, trailing bytes, encrypted file round-trip, wrong-key rejection and ciphertext tampering.
 
 ## Pending validation and implementation
 
@@ -61,7 +61,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge and test on API 26, 36 and 37.
-- [ ] Verify atomic file behavior and permissions on Android app-private storage.
+- [ ] Verify atomic file behavior and permissions on Android app-private storage; host tests are authored but not yet executed.
 - [ ] Implement DEK generation and key lifecycle through Android Keystore-backed design.
 - [ ] Add atomic app-private encrypted file storage and vault serialization.
 - [ ] Connect add-account flow to URI parser, OTP core and vault.
@@ -140,3 +140,8 @@ At every checkpoint, record completed work, files changed, commands and test res
 ## 2026-12-31 — CI checkout diagnosis and correction
 
 Inspected workflow run 52930487593 (run 47). The job failed in `actions/checkout` before any Rust/Android steps: `fatal: couldn't find remote ref 742603b38196c5df4434eaa12656fa17ac72873e00564e5dde9f97f38e84c072`. Updated `.github/workflows/android.yml` to explicitly checkout `main`, so validation targets the branch ref rather than the event SHA. This is a diagnostic workaround; if `main` itself cannot be fetched, repository branch/ref configuration must be repaired. No test or APK success is claimed.
+
+
+## 2026-12-31 — M5.1 encrypted-store test coverage
+
+Added unit tests in `src/store.rs` for encrypted file save/load round-trip, wrong-key rejection, and ciphertext tampering. These tests are authored only; they have not yet executed because the previous Actions run failed in checkout before reaching Rust. `.github/workflows/android.yml` now explicitly checks out `main`; a successful follow-up run is still required before considering validation complete.

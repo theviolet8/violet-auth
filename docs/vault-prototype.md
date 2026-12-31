@@ -28,3 +28,8 @@ Status: Rust AEAD envelope prototype committed; Android Keystore wrapping and pe
 - This is a cryptographic primitive prototype, not a complete secure vault and not independently audited.
 - Backup Argon2id flow is not implemented.
 - Add platform integration tests on API 26, 36 and 37 after Keystore bridge exists.
+
+
+## Superseding implementation update — M7.11
+
+The original M4 status above is historical and no longer describes the whole repository. Later milestones added Android Keystore DEK wrapping, a JNI key-provider adapter, encrypted file storage, and a secure vault lifecycle module with create/load/save operations and fail-closed behavior. Host tests cover normal persistence and several failure cases; Actions run #154 passed the host test job and Android build. Device execution and independent security review remain outstanding.

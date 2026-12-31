@@ -57,6 +57,15 @@ fn counter_bytes(counter: u64) -> [u8; 8] {
     counter.to_be_bytes()
 }
 
+/// Return the number of whole seconds until the current TOTP step expires.
+/// At an exact period boundary, a full period remains.
+pub fn totp_remaining_seconds(unix_time: u64, period: u64) -> Result<u64, OtpError> {
+    if period == 0 {
+        return Err(OtpError::InvalidPeriod);
+    }
+    Ok(period - (unix_time % period))
+}
+
 /// Generate an HOTP value for a secret and moving counter (RFC 4226).
 pub fn hotp(
     secret: &[u8],
@@ -179,6 +188,17 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn totp_remaining_time_handles_step_boundaries() {
+        assert_eq!(totp_remaining_seconds(0, 30).unwrap(), 30);
+        assert_eq!(totp_remaining_seconds(1, 30).unwrap(), 29);
+        assert_eq!(totp_remaining_seconds(29, 30).unwrap(), 1);
+        assert_eq!(totp_remaining_seconds(30, 30).unwrap(), 30);
+        assert_eq!(totp_remaining_seconds(59, 30).unwrap(), 1);
+        assert_eq!(totp_remaining_seconds(60, 30).unwrap(), 30);
+        assert_eq!(totp_remaining_seconds(1, 0), Err(OtpError::InvalidPeriod));
     }
 
     #[test]

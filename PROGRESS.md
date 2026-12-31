@@ -179,3 +179,14 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Updated .github/workflows/android.yml: both jobs now use the explicit SHA-256 Git initialization/fetch; Rust host-test job installs `pkg-config` and `libfontconfig1-dev` before Cargo.
 - Verification: change committed as b7f022f3d4d89efa94aec6bebcbf68d57f57516a0b1a37b6dc113c544e6ce28a. No workflow run was returned yet for this commit at time of writing. Therefore Rust tests and Android APK build remain unverified.
 - Next: inspect the new workflow run. If host build exposes additional missing native dependencies, add only dependencies evidenced by logs. Once CI advances, fix any real compiler/test failures, then complete Android Keystore adapter.
+
+
+## 2026-12-31 — M5.6 CI diagnosis and compatibility fixes
+
+- Inspected GitHub Actions run #60 (run ID 52933413889) and both job logs.
+- SHA-256 checkout now succeeds in both jobs. Fontconfig dependency installation also succeeds.
+- Rust host job progressed into compilation and exposed a Slint 1.19 compile-time requirement: feature `compat-1-18` must be enabled. Added that feature to the Slint dependency in Cargo.toml.
+- Android job failed inside `android-actions/setup-android@v3` because that older action requested the obsolete Android SDK package `tools`, which Google no longer publishes. Updated the action to `android-actions/setup-android@v4`, whose current default package list excludes the obsolete package.
+- Commits: Cargo.toml `899f5c13f53bca6afe597f2f337455c02f82e4b704c2ae1e1e098114d86ec42c`; workflow `6ccd4b609216d45f5f0b76271570b33f510b4ea319b9dbd3e1d42afa9f495b47`.
+- No workflow result for the latest workflow commit was visible at checkpoint time. Rust tests, Android native build, APK packaging, and device compatibility are still unverified.
+- Next: inspect the new CI run. Resolve actual compiler/build failures based on logs; do not mark APK ready until the artifact exists.

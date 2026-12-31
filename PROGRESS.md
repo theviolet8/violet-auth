@@ -355,3 +355,12 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Removed an unnecessary mutable binding in `src/secure_store.rs` after the compiler warning.
 - Latest workflow #127 (commit `c60f0acdd9a2...`) has a green formatter job. At the time of this note, its Rust host test and Android ARM64 native build jobs are still running; do not claim M7.4 CI green until both finish successfully.
 - M7.4 remains initial integration only. No emulator or physical-device runtime validation has been performed; Keystore access, NativeActivity/JNI class-loader behavior, app restart, and manual URI import still require device testing.
+
+
+## 2026-12-31 — M7.4 CI green and M7.5 JNI class-loader hardening
+
+- Inspected GitHub Actions run #128 (ID `52962201714`, commit `7a4e7c81148b...`). All three jobs passed: Rust formatting, Rust host unit tests, and Android ARM64 native build plus Gradle debug APK and Android instrumentation APK packaging. This closes the M7.4 CI gate; it still does not prove Android runtime behavior.
+- M7.5 audit identified a JNI class-loader hazard: `FindClass` invoked from a Rust thread attached to ART may resolve through the system class loader and fail to find the app's `VaultKeyStore` class.
+- Updated `src/key_provider.rs` to resolve `VaultKeyStore` during the Java-originated `nativeInitialize` callback, retain a JNI global class reference, and create local references from that cached class for later static bridge calls. This avoids relying on `FindClass` from attached worker threads.
+- M7.5 source commit: `7699b48589906268d7bb682c9b751eb4f8a2d894955f040672e839dbdff9dd47`. Its workflow result has not yet appeared; do not claim the JNI hardening compiles until the associated run completes.
+- Next: validate this JNI change in CI; then add one-second TOTP refresh and code-copy/HOTP interaction with focused host tests. Android Keystore/JNI startup still needs emulator/device validation, including Android 8/API 26.

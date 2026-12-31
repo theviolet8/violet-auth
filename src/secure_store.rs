@@ -108,11 +108,13 @@ fn decode_container(bytes: &[u8]) -> Result<(&[u8], &[u8]), SecureStoreError> {
 
 fn read_container(path: &Path) -> Result<Vec<u8>, SecureStoreError> {
     let metadata = fs::metadata(path)?;
-    if metadata.len() as usize > MAX_FILE {
+    let capacity = usize::try_from(metadata.len())
+        .map_err(|_| SecureStoreError::InvalidContainer)?;
+    if capacity > MAX_FILE {
         return Err(SecureStoreError::InvalidContainer);
     }
     let file = OpenOptions::new().read(true).open(path)?;
-    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    let mut bytes = Vec::with_capacity(capacity);
     file.take((MAX_FILE + 1) as u64).read_to_end(&mut bytes)?;
     if bytes.len() > MAX_FILE {
         return Err(SecureStoreError::InvalidContainer);
@@ -162,10 +164,10 @@ pub fn create<P: DekKeyProvider>(
     if path.exists() {
         return Err(SecureStoreError::AlreadyExists);
     }
-    provider.create_wrapping_key()?;
     let mut dek = [0u8; 32];
     let result = (|| {
         random_fill(&mut dek).map_err(|_| SecureStoreError::InvalidContainer)?;
+        provider.create_wrapping_key()?;
         let wrapped = provider.wrap_dek(&dek)?;
         let mut payload = store::encode_accounts(accounts)?;
         let encrypted = vault::seal(&payload, &dek);
@@ -231,4 +233,108 @@ pub fn save<P: DekKeyProvider>(
     })();
     dek.zeroize();
     result
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::key_provider::KeyProviderError;
+    use crate::otpauth::parse_otpauth_uri;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TestProvider {
+        key: [u8; 32],
+        available: bool,
+    }
+
+    impl DekKeyProvider for TestProvider {
+        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Ok(())
+        }
+
+        fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError> {
+            Ok(dek.iter().zip(self.key).map(|(a, b)| a ^ b).collect())
+        }
+
+        fn unwrap_dek(&self, envelope: &[u8]) -> Result<[u8; 32], KeyProviderError> {
+            if !self.available {
+                return Err(KeyProviderError::NotInitialized);
+            }
+            if envelope.len() != 32 {
+                return Err(KeyProviderError::InvalidWrappedDek);
+            }
+            let mut dek = [0u8; 32];
+            for (index, byte) in envelope.iter().enumerate() {
+                dek[index] = byte ^ self.key[index];
+            }
+            Ok(dek)
+        }
+
+        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Ok(())
+        }
+    }
+
+    fn test_path() -> PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        std::env::temp_dir().join(format!(
+            "violet-auth-secure-store-{}-{}.vault",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn account(label: &str) -> crate::otpauth::OtpAccount {
+        parse_otpauth_uri(&format!(
+            "otpauth://totp/Example:{label}?secret=JBSWY3DPEHPK3PXP"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn create_load_and_save_round_trip() {
+        let path = test_path();
+        let provider = TestProvider { key: [0xA5; 32], available: true };
+        create(&path, &[account("alice")], &provider).unwrap();
+        assert_eq!(load(&path, &provider).unwrap()[0].account_name, "alice");
+        save(&path, &[account("bob")], &provider).unwrap();
+        assert_eq!(load(&path, &provider).unwrap()[0].account_name, "bob");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn create_refuses_to_overwrite_existing_vault() {
+        let path = test_path();
+        let provider = TestProvider { key: [0xA5; 32], available: true };
+        fs::write(&path, b"existing").unwrap();
+        assert!(matches!(create(&path, &[account("alice")], &provider), Err(SecureStoreError::AlreadyExists)));
+        assert_eq!(fs::read(&path).unwrap(), b"existing");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn missing_platform_key_fails_closed_without_modifying_vault() {
+        let path = test_path();
+        let provider = TestProvider { key: [0xA5; 32], available: true };
+        create(&path, &[account("alice")], &provider).unwrap();
+        let before = fs::read(&path).unwrap();
+        let unavailable = TestProvider { key: [0xA5; 32], available: false };
+        assert!(load(&path, &unavailable).is_err());
+        assert!(save(&path, &[account("bob")], &unavailable).is_err());
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn ciphertext_tampering_is_rejected() {
+        let path = test_path();
+        let provider = TestProvider { key: [0xA5; 32], available: true };
+        create(&path, &[account("alice")], &provider).unwrap();
+        let mut bytes = fs::read(&path).unwrap();
+        *bytes.last_mut().unwrap() ^= 0x40;
+        fs::write(&path, bytes).unwrap();
+        assert!(load(&path, &provider).is_err());
+        let _ = fs::remove_file(path);
+    }
 }

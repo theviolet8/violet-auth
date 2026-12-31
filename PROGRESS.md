@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M5.1 — encrypted store persistence test coverage and CI checkout remediation
-- Status: encrypted store test cases expanded; workflow checkout now explicitly targets main after the first run failed before checkout completed; next run/test execution remains unconfirmed
+- Milestone: M5.2 — Android Keystore bridge contract and CI checkout investigation
+- Status: added a detailed Android Keystore bridge contract covering AES-GCM wrapping of the random DEK, AAD, key-loss behavior, API 26/36/37 test matrix and fail-closed rules. CI checkout workaround is committed, but no follow-up workflow run has been confirmed.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -60,7 +60,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [ ] Re-run GitHub Actions after explicit `ref: main` checkout fix; prior run 52930487593 failed before checkout completed (`fatal: couldn't find remote ref <event SHA>`), so no Rust tests or Android build ran.
 - [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
-- [ ] Implement Android Keystore AES-GCM wrapping bridge and test on API 26, 36 and 37.
+- [ ] Implement Android Keystore AES-GCM wrapping bridge according to docs/android-keystore-bridge.md and test on API 26, 36 and 37.
 - [ ] Verify atomic file behavior and permissions on Android app-private storage; host tests are authored but not yet executed.
 - [ ] Implement DEK generation and key lifecycle through Android Keystore-backed design.
 - [ ] Add atomic app-private encrypted file storage and vault serialization.
@@ -113,7 +113,7 @@ Never claim production readiness without independent review. Use maintained, vet
 
 1. Confirm GitHub Actions can fetch `main` with explicit checkout ref; investigate repository ref/event SHA mismatch if checkout still fails.
 2. Confirm cargo test --lib passes, including vault tests.
-3. Add and test Android Keystore AES-GCM wrap/unwrap bridge, keeping the DEK out of persistent plaintext storage.
+3. Implement and test Android Keystore AES-GCM wrap/unwrap bridge per `docs/android-keystore-bridge.md`, keeping the DEK out of persistent plaintext storage.
 4. Verify atomic encrypted file persistence on Android app-private storage.
 5. Build the add-account UI flow and connect parser → OTP → vault.
 
@@ -145,3 +145,8 @@ Inspected workflow run 52930487593 (run 47). The job failed in `actions/checkout
 ## 2026-12-31 — M5.1 encrypted-store test coverage
 
 Added unit tests in `src/store.rs` for encrypted file save/load round-trip, wrong-key rejection, and ciphertext tampering. These tests are authored only; they have not yet executed because the previous Actions run failed in checkout before reaching Rust. `.github/workflows/android.yml` now explicitly checks out `main`; a successful follow-up run is still required before considering validation complete.
+
+
+## 2026-12-31 — M5.2 Android Keystore bridge contract
+
+Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore AES-GCM adapter and narrow JNI boundary to wrap the random vault DEK, versioned envelope/AAD requirements, API 26/36/37 verification, StrongBox optional fallback, fail-closed key-loss behavior, and instrumentation/security tests. This is a design contract only; no Keystore/JNI implementation or device test is claimed. The workflow's explicit `ref: main` fix is present, but no subsequent workflow run is visible yet, so CI remains blocked/unverified.

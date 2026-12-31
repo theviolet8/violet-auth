@@ -1,3 +1,5 @@
+pub mod otp;
+
 slint::slint! {
     export component MainWindow inherits Window {
         title: "Violet Auth";

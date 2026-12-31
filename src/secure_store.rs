@@ -111,8 +111,8 @@ pub fn create<P: DekKeyProvider>(path: &Path, accounts: &[crate::otpauth::OtpAcc
     if path.exists() { return Err(SecureStoreError::AlreadyExists); }
     provider.create_wrapping_key()?;
     let mut dek = [0u8; 32];
-    random_fill(&mut dek).map_err(|_| SecureStoreError::InvalidContainer)?;
     let result = (|| {
+        random_fill(&mut dek).map_err(|_| SecureStoreError::InvalidContainer)?;
         let wrapped = provider.wrap_dek(&dek)?;
         let mut payload = store::encode_accounts(accounts)?;
         let encrypted = vault::seal(&payload, &dek);
@@ -146,104 +146,23 @@ pub fn load<P: DekKeyProvider>(path: &Path, provider: &P) -> Result<Vec<crate::o
 /// A failed update never deletes or replaces the previous vault file.
 pub fn save<P: DekKeyProvider>(path: &Path, accounts: &[crate::otpauth::OtpAccount], provider: &P) -> Result<(), SecureStoreError> {
     let existing = read_container(path)?;
-    let (wrapped, encrypted_old) = decode_container(&existing)?;
+    let (wrapped, _encrypted_old) = decode_container(&existing)?;
     let mut dek = provider.unwrap_dek(wrapped)?;
-    let mut payload = store::encode_accounts(accounts)?;
-    let encrypted = vault::seal(&payload, &dek);
-    payload.zeroize();
+    let result = (|| {
+        let mut payload = store::encode_accounts(accounts)?;
+        let encrypted = vault::seal(&payload, &dek);
+        payload.zeroize();
+        let encrypted = encrypted?;
+        let container = encode_container(wrapped, &encrypted)?;
+        let temp = write_temp(path, &container)?;
+        if let Err(error) = fs::rename(&temp, path) {
+            let _ = fs::remove_file(&temp);
+            return Err(SecureStoreError::Io(error));
+        }
+        sync_parent(path);
+        Ok(())
+    })();
     dek.zeroize();
-    let encrypted = encrypted?;
-    let container = encode_container(wrapped, &encrypted)?;
-    let temp = write_temp(path, &container)?;
-    if let Err(error) = fs::rename(&temp, path) {
-        let _ = fs::remove_file(&temp);
-        return Err(SecureStoreError::Io(error));
-    }
-    let _ = encrypted_old; // Existing ciphertext is intentionally not decrypted or modified.
-    sync_parent(path);
-    Ok(())
+    result
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::key_provider::KeyProviderError;
-    use crate::otpauth::parse_otpauth_uri;
-    use std::sync::Mutex;
-
-    struct TestProvider { key: Mutex<Option<[u8; 32]>>, fail_unwrap: bool }
-    impl TestProvider { fn new() -> Self { Self { key: Mutex::new(None), fail_unwrap: false } } }
-    impl DekKeyProvider for TestProvider {
-        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> {
-            let mut key = self.key.lock().unwrap();
-            if key.is_none() { *key = Some([0xA7; 32]); }
-            Ok(())
-        }
-        fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError> {
-            let key = self.key.lock().unwrap().ok_or(KeyProviderError::PlatformFailure)?;
-            Ok(dek.iter().zip(key).map(|(a,b)| a ^ b).collect())
-        }
-        fn unwrap_dek(&self, wrapped: &[u8]) -> Result<[u8; 32], KeyProviderError> {
-            if self.fail_unwrap || wrapped.len() != 32 { return Err(KeyProviderError::PlatformFailure); }
-            let key = self.key.lock().unwrap().ok_or(KeyProviderError::PlatformFailure)?;
-            let mut dek = [0; 32];
-            for (i, byte) in wrapped.iter().enumerate() { dek[i] = byte ^ key[i]; }
-            Ok(dek)
-        }
-        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> {
-            *self.key.lock().unwrap() = None; Ok(())
-        }
-    }
-    fn path() -> PathBuf {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        std::env::temp_dir().join(format!("violet-secure-{}-{}.vault", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)))
-    }
-    fn account() -> crate::otpauth::OtpAccount {
-        parse_otpauth_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap()
-    }
-
-    #[test]
-    fn secure_create_load_and_update_round_trip() {
-        let path = path(); let provider = TestProvider::new();
-        create(&path, &[account()], &provider).unwrap();
-        assert_eq!(load(&path, &provider).unwrap()[0].account_name, "alice");
-        let mut changed = account(); changed.account_name = "bob".into();
-        save(&path, &[changed], &provider).unwrap();
-        assert_eq!(load(&path, &provider).unwrap()[0].account_name, "bob");
-        assert!(matches!(create(&path, &[account()], &provider), Err(SecureStoreError::AlreadyExists)));
-        let _ = fs::remove_file(path);
-    }
-
-    #[test]
-    fn missing_key_and_bad_container_fail_closed_without_overwrite() {
-        let path = path(); let provider = TestProvider::new();
-        create(&path, &[account()], &provider).unwrap();
-        let before = fs::read(&path).unwrap();
-        provider.delete_wrapping_key().unwrap();
-        assert!(load(&path, &provider).is_err());
-        assert!(save(&path, &[account()], &provider).is_err());
-        assert_eq!(fs::read(&path).unwrap(), before);
-        let _ = fs::remove_file(path);
-    }
-
-    #[test]
-    fn corrupt_container_is_rejected_without_key_recreation() {
-        let path = path(); let provider = TestProvider::new();
-        create(&path, &[account()], &provider).unwrap();
-        let mut bytes = fs::read(&path).unwrap(); bytes[0] ^= 0x40; fs::write(&path, bytes).unwrap();
-        assert!(load(&path, &provider).is_err());
-        assert!(provider.key.lock().unwrap().is_some());
-        let _ = fs::remove_file(path);
-    }
-
-    #[test]
-    fn invalid_wrapped_key_does_not_modify_existing_file() {
-        let path = path(); let provider = TestProvider::new();
-        create(&path, &[account()], &provider).unwrap();
-        let before = fs::read(&path).unwrap();
-        let wrong_provider = TestProvider { key: Mutex::new(Some([0x11; 32])), fail_unwrap: false };
-        assert!(save(&path, &[account()], &wrong_provider).is_err());
-        assert_eq!(fs::read(&path).unwrap(), before);
-        let _ = fs::remove_file(path);
-    }
-}

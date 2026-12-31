@@ -43,3 +43,8 @@ The repository's product requirement remains Android 8.0/API 26 minimum through 
 3. Run at least API 26 and API 37 emulator/device checks; add API 28, 31 and 36 as available.
 4. Implement Android Keystore DEK wrapping and the narrow platform bridge, then test failure and key-loss cases.
 5. Build the real add-account → OTP display → encrypted persistence flow before calling this an MVP.
+
+
+## Latest CI checkpoint — 2026-12-31
+
+The earlier run #69 entry is historical. Latest verified workflow: [run #154](https://github.com/theviolet8/violet-auth/actions/runs/52980485089), commit `4d8723e1da831becfc3885e963708859ecd66d2c6686b7e61ac59147cf0588cf`. All three jobs passed: `format-rust`, `rust-host-tests`, and `android-arm64`. The Android job built the native library, assembled the Gradle debug APK, packaged the AndroidTest APK and uploaded the debug artifact. Instrumentation tests were not executed on a device/emulator. Current SDK config: min 26 / compile 36 / target 36; ABI arm64-v8a only.

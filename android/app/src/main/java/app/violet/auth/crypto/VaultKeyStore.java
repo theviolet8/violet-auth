@@ -23,6 +23,7 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public final class VaultKeyStore {
     private static final String ANDROID_KEY_STORE = "AndroidKeyStore";
+    private static final VaultKeyStore BRIDGE_INSTANCE = new VaultKeyStore();
     private static final String DEFAULT_ALIAS = "app.violet.auth.vault.wrap.v1";
     private static final byte[] MAGIC = new byte[] {'V', 'A', 'K', 'W'};
     private static final byte FORMAT_VERSION = 1;
@@ -138,6 +139,31 @@ public final class VaultKeyStore {
             throw new GeneralSecurityException("Unwrapped DEK has an invalid length");
         }
         return dek;
+    }
+
+    /** JNI entry points. DEK input/output arrays are cleared after crossing the bridge. */
+    public static void bridgeCreateWrappingKey() throws GeneralSecurityException {
+        BRIDGE_INSTANCE.createWrappingKey();
+    }
+
+    public static byte[] bridgeWrapDek(byte[] dek) throws GeneralSecurityException {
+        try {
+            return BRIDGE_INSTANCE.wrapDek(dek);
+        } finally {
+            if (dek != null) Arrays.fill(dek, (byte) 0);
+        }
+    }
+
+    public static byte[] bridgeUnwrapDek(byte[] envelope) throws GeneralSecurityException {
+        return BRIDGE_INSTANCE.unwrapDek(envelope);
+    }
+
+    public static void bridgeDeleteWrappingKey() throws GeneralSecurityException {
+        BRIDGE_INSTANCE.deleteWrappingKey();
+    }
+
+    public static void bridgeClearBytes(byte[] value) {
+        if (value != null) Arrays.fill(value, (byte) 0);
     }
 
     /** Deletes a key only when the caller has confirmed a vault reset. */

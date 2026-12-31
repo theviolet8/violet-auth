@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M5.8 — First green Rust host tests; Android platform discovery fix
-- Status: GitHub Actions run #67 confirms the Rust host-test job passes. Android native build now reaches Slint's build script but fails to discover the installed Android platform JAR; workflow updated to export ANDROID_JAR/ANDROID_PLATFORM explicitly. Awaiting run after this fix. Keystore implementation remains pending.
+- Milestone: M6.0 — First successful ARM64 debug APK build in GitHub Actions
+- Status: GitHub Actions run #69 is fully green: Rust host tests passed, Android ARM64 Rust native library compiled, Gradle assembleDebug succeeded, and a debug APK artifact was uploaded. This confirms CI packaging only; device launch/runtime compatibility and Keystore/JNI remain pending.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -14,8 +14,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 ## Android compatibility policy
 
 - minSdk = 26 (Android 8.0 Oreo).
-- compileSdk = 37 (Android 17).
-- targetSdk = 37 (Android 17).
+- compileSdk = 36 (API 37 package was unavailable in the CI SDK index during this build; revisit when available).
+- targetSdk = 36 (revisit API 37 target behavior after the platform package is available).
 - Android 8.0–17 compatibility is a product requirement, not yet a verified runtime result.
 - New Android APIs must be guarded; features unavailable on API 26 need a safe fallback or must be disabled.
 - Current native ABI lane: arm64-v8a only.
@@ -35,8 +35,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 - [x] Rust cdylib crate with Slint Android backend entry point.
 - [x] Android NativeActivity manifest and Gradle project configuration.
-- [x] Android app minSdk 26, compileSdk 37, targetSdk 37.
-- [x] CI SDK installation updated to Android platform 37.
+- [x] Android app minSdk 26, compileSdk 36, targetSdk 36 (API 37 SDK package availability is a follow-up).
+- [x] CI SDK installation pinned to available Android platform 36; API 37 remains a required compatibility validation target.
 - [x] Android emerald launch theme and adaptive VA-inspired launcher icon.
 - [x] arm64-v8a GitHub Actions build workflow.
 - [x] HOTP RFC 4226 and TOTP RFC 6238 core using HMAC-SHA-1/SHA-256/SHA-512.
@@ -59,10 +59,10 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 - [x] SHA-256 checkout works; independent Rust host-test job passed in Actions run #67. [ ] Verify Android build after explicit Android platform environment fix.
 - [ ] Execute the new cases in replica/test-plan.md; current status is authored, not executed.
-- [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
+- [ ] Install and launch debug APK on a physical ARM64 device; then validate Android 8/API 26 through Android 17/API 37, including intermediate APIs.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge according to docs/android-keystore-bridge.md and test on API 26, 36 and 37.
-- [ ] Verify atomic file behavior and permissions on Android app-private storage; host tests are authored but not yet executed.
+- [ ] Verify atomic file behavior and permissions on Android app-private storage; host unit tests passed, Android runtime storage validation remains pending.
 - [ ] Implement DEK generation and key lifecycle through Android Keystore-backed design.
 - [ ] Add atomic app-private encrypted file storage and vault serialization.
 - [ ] Connect add-account flow to URI parser, OTP core and vault.
@@ -84,12 +84,12 @@ This file is the source of truth for the next contributor. Update and commit it 
 | Milestone | Scope | Status |
 |---|---|---|
 | M0 | Repo docs, research, recon, architecture, security model | Complete |
-| M1 | Rust + Slint Android scaffold | Scaffold committed; build pending |
+| M1 | Rust + Slint Android scaffold | CI debug ARM64 APK built; device validation pending |
 | M2 | HOTP/TOTP core and otpauth parser | Implemented; test execution pending |
 | M2.1 | Emerald brand and animated splash | UI/tokens committed; device validation pending |
 | M3 | Android packaging and vault threat model | Design/config committed; build pending |
-| M4 | Android 8–17 policy and Rust AEAD vault prototype | Implemented; CI validation pending |
-| M5 | Bounded account serialization and encrypted file-store prototype | Authored; CI validation pending |
+| M4 | Android 8–17 policy and Rust AEAD vault prototype | CI compilation passed; Android runtime validation pending |
+| M5 | Bounded account serialization and encrypted file-store prototype | Host tests passed; Android runtime validation pending |
 | M5 | Android Keystore bridge and encrypted persistence | Pending |
 | M5.3 | Independent Rust host-test CI job and QA plan | Committed; CI run pending |
 | M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
@@ -102,7 +102,7 @@ Never claim production readiness without independent review. Use maintained, vet
 
 ## Current limitations
 
-- No successful GitHub Actions build or test run is confirmed.
+- GitHub Actions run #69 successfully built and uploaded a debug ARM64 APK; this is not a release build or device validation.
 - Android 8–17 compatibility is configured but not verified on physical devices/emulators.
 - Only arm64-v8a is currently packaged.
 - Splash code has been authored but not device-tested.
@@ -212,3 +212,15 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Android SDK setup and package installation succeeded, as did Rust target setup and cargo-ndk installation. Android native compilation failed in `i-slint-backend-android-activity` build.rs with the exact error `No Android platforms found`; Gradle/APK steps were skipped as a consequence.
 - Updated `.github/workflows/android.yml` to verify the installed API 36 `android.jar` and export `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_PLATFORM=36`, and `ANDROID_JAR` before invoking Cargo. This targets Slint's documented build-script environment variables rather than changing the product's Android 8 minimum.
 - Fix commit: 18b0cbe25c232621bbbd67d601b5e70c718de9504b3f17611fa9fef591cb36fd. Follow-up workflow has not yet been inspected; Android build remains unverified and no APK is claimed.
+
+
+## 2026-12-31 — M6.0 first successful Android ARM64 debug APK
+
+- Inspected GitHub Actions run #69 (run ID 52935367888), source commit `f6c8d3bbbce07861318aa18fdb314b199499fca9184e1e3a4b6e59874dc63a30`.
+- Overall workflow conclusion: success. Both `rust-host-tests` and `android-arm64` jobs completed successfully.
+- Rust host test step `cargo test --lib`: success.
+- Android job steps verified successful: SHA-256 checkout, stable Rust setup, Java 17, Android SDK/NDK setup, Android platform 36 environment export, cargo-ndk installation, Rust native library build, Gradle setup, `gradle assembleDebug`, and artifact upload.
+- GitHub Actions artifact `violet-auth-debug-arm64` (artifact ID 18317781072) uploaded; ZIP size 7,143,726 bytes. GitHub-reported artifact ZIP SHA-256: `3311ceb61c587f749d09f3e38c2f2e1c22af403e061fc9a54b00dc3a8823a33a`. Download page: https://github.com/theviolet8/violet-auth/actions/runs/52935367888/artifacts/18317781072.
+- Added `docs/android-ci-validation.md` with the exact verified toolchain, artifact metadata, and explicit limits. Documentation commit: 7651e54f049524f381046a75df06e716fb1de4b8791b5d611657eb563999416b.
+- Important: successful CI packaging is not proof of app launch or runtime compatibility. No physical-device/emulator test has run. This is a debug APK, not a signed release. Android Keystore/JNI and real account-to-vault UI integration remain unimplemented.
+- Corrected this progress file's configuration statements: actual Android module uses minSdk 26, compileSdk 36, targetSdk 36. API 37 was not available in the runner's SDK package index at this checkpoint; Android 17 remains a required runtime compatibility target and SDK levels must be revisited when API 37 is available.

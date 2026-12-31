@@ -39,10 +39,10 @@ mod android {
     use super::{DekKeyProvider, KeyProviderError};
     use jni::{
         JNIEnv, JavaVM,
-        objects::{JByteArray, JValue},
+        objects::{JByteArray, JString, JValue},
         sys::{JNIEnv as RawJNIEnv, jclass},
     };
-    use std::sync::OnceLock;
+    use std::path::PathBuf;\n    use std::sync::OnceLock;\n    use std::time::{Duration, Instant};
     use zeroize::Zeroize;
 
     static ANDROID_VM: OnceLock<JavaVM> = OnceLock::new();
@@ -167,7 +167,7 @@ mod android {
         }
     }
 
-    pub use AndroidKeyProvider as Provider;
+    pub use AndroidKeyProvider as Provider;\n    pub use AndroidKeyProvider as AndroidProvider;
 }
 
 #[cfg(target_os = "android")]

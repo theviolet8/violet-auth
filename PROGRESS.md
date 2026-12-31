@@ -335,3 +335,14 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Run #106 passed but predates the secure-store module being wired into the crate; it is not evidence that M7.3 compiled. Runs #107–#109 had formatter sequencing/commit failures. Runs #110–#112 passed formatting but failed both host and Android compilation on the missing `From<VaultError>` conversion. The exact failure has been corrected in subsequent commits.
 - New corrective commits: `b16c92e6...` (vault error conversion) and `cdaca2f4...` (JNI plaintext cleanup).
 - M7.3 remains **not validated** until a workflow containing both corrections completes with all three jobs green. No Android runtime test has been run. Do not wire this module into account UI or claim end-to-end protection until CI and the subsequent integration/device gates pass.
+
+
+## 2026-12-31 — M7.3 verification and M7.4 initial app integration
+
+- Rechecked GitHub Actions runs #116 and #117 after the secure-store hardening changes. Both runs completed successfully: formatter, Rust host unit tests, Android ARM64 native compilation, Gradle debug APK assembly, Android instrumentation APK packaging, and artifact upload all passed.
+- M7.3 hardening in commits `89fe10b...` and `f93d431...` passed CI. The changes include create-order adjustment, checked file-size conversion, secure-store lifecycle regression tests, ciphertext-tamper rejection, and zeroization of partial account serialization buffers.
+- Started M7.4 integration: added `src/app_vault.rs` with a `VaultSession` that opens an existing secure vault or creates an empty vault only when the vault file is absent; imports `otpauth://` entries; rejects duplicate issuer/account labels; persists before success; rolls back in-memory additions on save failure; and creates display-only OTP summaries.
+- Android now initializes the app context for the JNI bridge and exposes the app-private `getNoBackupFilesDir()/vault.dat` path. Rust waits briefly for NativeActivity's JavaVM initialization callback before using the bridge.
+- Connected Android startup to open/create the secure vault and connected the manual `otpauth://` import control to persist accounts. Existing-but-unreadable vaults show an unavailable state and are not automatically recreated or overwritten.
+- This is an initial source integration only. The M7.4 changes have not yet passed CI at the time of this note; formatter, host tests, Android ARM64 build, and Gradle packaging must be inspected before claiming validation.
+- Runtime testing on Android 8/API 26 and newer, including Keystore behavior, NativeActivity/JNI startup ordering, process restart, and manual import, remains outstanding. No instrumentation tests have been executed on a device/emulator.

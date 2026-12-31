@@ -1,4 +1,4 @@
-pub mod key_provider;
+pub mod app_vault;\npub mod key_provider;
 pub mod otp;
 pub mod otpauth;
 pub mod secure_store;
@@ -14,6 +14,10 @@ slint::slint! {
         background: rgb(5, 47, 37);
 
         in-out property<bool> splash-visible: true;
+        in-out property<string> account-uri: "";
+        in-out property<string> account-summary: "Preparing secure vault…";
+        in-out property<string> vault-status: "Opening local vault…";
+        callback add-account-requested(string);
         private property<bool> pulse: false;
 
         Timer {
@@ -139,6 +143,23 @@ slint::slint! {
                         }
                     }
                 }
+                TextInput {
+                    text <=> root.account-uri;
+                    color: rgb(241, 246, 243);
+                    font-size: 13px;
+                }
+                Text {
+                    text: root.vault-status;
+                    color: rgb(168, 197, 183);
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: root.account-summary;
+                    color: rgb(241, 246, 243);
+                    font-size: 15px;
+                    horizontal-alignment: center;
+                }
                 Rectangle {
                     background: rgb(19, 132, 94);
                     border-radius: 14px;
@@ -168,14 +189,63 @@ slint::slint! {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 pub fn android_main(app: slint::android::AndroidApp) {
+    use crate::app_vault::VaultSession;
+    use crate::key_provider::AndroidKeyProvider;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
     slint::android::init(app).expect("initialize Slint Android backend");
     let ui = MainWindow::new().expect("create Violet Auth window");
     let weak_ui = ui.as_weak();
-    slint::Timer::single_shot(std::time::Duration::from_millis(2_100), move || {
+    slint::Timer::single_shot(Duration::from_millis(2_100), move || {
         if let Some(ui) = weak_ui.upgrade() {
             ui.set_splash_visible(false);
         }
     });
+
+    let provider = AndroidKeyProvider;
+    let session_result = AndroidKeyProvider::wait_until_initialized(Duration::from_secs(5))
+        .and_then(|()| AndroidKeyProvider::vault_path().map_err(|_| crate::key_provider::KeyProviderError::PlatformFailure));
+    match session_result {
+        Ok(path) => match VaultSession::open_or_create(path, provider) {
+            Ok(session) => {
+                let session = Rc::new(RefCell::new(session));
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|duration| duration.as_secs())
+                    .unwrap_or(0);
+                ui.set_account_summary(session.borrow().display_summary(now).into());
+                ui.set_vault_status("Secure local vault ready".into());
+
+                let weak = ui.as_weak();
+                let session_for_import = Rc::clone(&session);
+                ui.on_add_account_requested(move |uri| {
+                    let result = session_for_import.borrow_mut().import_uri(uri.as_str());
+                    if let Some(ui) = weak.upgrade() {
+                        match result {
+                            Ok(()) => {
+                                let now = SystemTime::now()
+                                    .duration_since(UNIX_EPOCH)
+                                    .map(|duration| duration.as_secs())
+                                    .unwrap_or(0);
+                                ui.set_account_summary(session_for_import.borrow().display_summary(now).into());
+                                ui.set_vault_status("Account saved securely".into());
+                                ui.set_account_uri("".into());
+                            }
+                            Err(crate::app_vault::AppVaultError::DuplicateAccount) => {
+                                ui.set_vault_status("That account is already added".into());
+                            }
+                            Err(_) => ui.set_vault_status("Could not import or save account".into()),
+                        }
+                    }
+                });
+            }
+            Err(_) => ui.set_vault_status("Vault unavailable — existing data was not reset".into()),
+        },
+        Err(_) => ui.set_vault_status("Secure storage unavailable on this device".into()),
+    }
+
     ui.run().expect("run Violet Auth window");
 }
 

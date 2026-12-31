@@ -1,0 +1,178 @@
+//! Application-level lifecycle for the Keystore-protected local vault.
+
+use crate::key_provider::DekKeyProvider;
+use crate::otp::{hotp, totp};
+use crate::otpauth::{parse_otpauth_uri, OtpAccount, OtpKind, OtpUriError};
+use crate::secure_store::{self, SecureStoreError};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug)]
+pub enum AppVaultError {
+    Uri(OtpUriError),
+    Storage(SecureStoreError),
+    DuplicateAccount,
+}
+
+impl From<OtpUriError> for AppVaultError {
+    fn from(value: OtpUriError) -> Self {
+        Self::Uri(value)
+    }
+}
+
+impl From<SecureStoreError> for AppVaultError {
+    fn from(value: SecureStoreError) -> Self {
+        Self::Storage(value)
+    }
+}
+
+/// Owns the in-memory account list for one opened vault.
+pub struct VaultSession<P: DekKeyProvider> {
+    path: PathBuf,
+    provider: P,
+    accounts: Vec<OtpAccount>,
+}
+
+impl<P: DekKeyProvider> VaultSession<P> {
+    /// Opens an existing vault, or creates an empty one only when no file exists.
+    /// Existing-but-unreadable vaults are never replaced or silently reset.
+    pub fn open_or_create(path: impl AsRef<Path>, provider: P) -> Result<Self, AppVaultError> {
+        let path = path.as_ref().to_path_buf();
+        let accounts = if path.exists() {
+            secure_store::load(&path, &provider)?
+        } else {
+            secure_store::create(&path, &[], &provider)?;
+            Vec::new()
+        };
+        Ok(Self { path, provider, accounts })
+    }
+
+    pub fn account_count(&self) -> usize {
+        self.accounts.len()
+    }
+
+    /// Imports one otpauth URI and persists it before reporting success.
+    /// On persistence failure the in-memory addition is rolled back.
+    pub fn import_uri(&mut self, uri: &str) -> Result<(), AppVaultError> {
+        let account = parse_otpauth_uri(uri)?;
+        if self.accounts.iter().any(|existing| {
+            existing.issuer == account.issuer && existing.account_name == account.account_name
+        }) {
+            return Err(AppVaultError::DuplicateAccount);
+        }
+
+        self.accounts.push(account);
+        if let Err(error) = secure_store::save(&self.path, &self.accounts, &self.provider) {
+            self.accounts.pop();
+            return Err(AppVaultError::Storage(error));
+        }
+        Ok(())
+    }
+
+    /// Produces display-only account labels and current OTP values. No secrets
+    /// are included in this string.
+    pub fn display_summary(&self, unix_time: u64) -> String {
+        if self.accounts.is_empty() {
+            return "No accounts yet".to_owned();
+        }
+
+        self.accounts
+            .iter()
+            .map(|account| {
+                let label = match account.issuer.as_deref() {
+                    Some(issuer) => format!("{issuer} · {}", account.account_name),
+                    None => account.account_name.clone(),
+                };
+                let code = match account.kind {
+                    OtpKind::Totp => totp(
+                        &account.secret,
+                        unix_time,
+                        account.period.unwrap_or(30),
+                        account.digits,
+                        account.algorithm,
+                    ),
+                    OtpKind::Hotp => hotp(
+                        &account.secret,
+                        account.counter.unwrap_or(0),
+                        account.digits,
+                        account.algorithm,
+                    ),
+                }
+                .unwrap_or_else(|_| "------".to_owned());
+                format!("{label}\n{code}")
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::key_provider::KeyProviderError;
+    use std::fs;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct TestProvider([u8; 32]);
+
+    impl DekKeyProvider for TestProvider {
+        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> { Ok(()) }
+        fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError> {
+            Ok(dek.iter().zip(self.0).map(|(a, b)| a ^ b).collect())
+        }
+        fn unwrap_dek(&self, wrapped: &[u8]) -> Result<[u8; 32], KeyProviderError> {
+            if wrapped.len() != 32 { return Err(KeyProviderError::InvalidWrappedDek); }
+            let mut dek = [0u8; 32];
+            for (i, byte) in wrapped.iter().enumerate() { dek[i] = byte ^ self.0[i]; }
+            Ok(dek)
+        }
+        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> { Ok(()) }
+    }
+
+    fn path() -> PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        std::env::temp_dir().join(format!(
+            "violet-auth-session-{}-{}.vault",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    #[test]
+    fn creates_imports_persists_and_reopens_vault() {
+        let path = path();
+        let provider = TestProvider([0xA7; 32]);
+        let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
+        assert_eq!(session.account_count(), 0);
+        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!(session.account_count(), 1);
+        assert!(session.display_summary(59).contains("942870"));
+        drop(session);
+
+        let reopened = VaultSession::open_or_create(&path, provider).unwrap();
+        assert_eq!(reopened.account_count(), 1);
+        assert!(reopened.display_summary(59).contains("alice"));
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejects_duplicate_and_invalid_import_without_changing_vault() {
+        let path = path();
+        let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
+        let uri = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP";
+        session.import_uri(uri).unwrap();
+        assert!(matches!(session.import_uri(uri), Err(AppVaultError::DuplicateAccount)));
+        assert!(session.import_uri("not-an-otp-uri").is_err());
+        assert_eq!(session.account_count(), 1);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn existing_corrupt_vault_is_not_replaced() {
+        let path = path();
+        fs::write(&path, b"corrupt-existing-vault").unwrap();
+        let before = fs::read(&path).unwrap();
+        assert!(VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).is_err());
+        assert_eq!(fs::read(&path).unwrap(), before);
+        let _ = fs::remove_file(path);
+    }
+}

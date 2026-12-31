@@ -3,11 +3,10 @@ package app.violet.auth;
 import android.app.NativeActivity;
 import android.os.Bundle;
 
+import app.violet.auth.crypto.VaultKeyStore;
+
 /**
  * NativeActivity entry point that initializes the Rust-to-Java platform bridge.
- *
- * NativeActivity loads the library declared by android.app.lib_name before
- * onCreate returns; nativeInitialize then captures the VM for Rust callers.
  */
 public final class VioletAuthActivity extends NativeActivity {
     private static native void nativeInitialize();
@@ -15,6 +14,7 @@ public final class VioletAuthActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        VaultKeyStore.initialize(getApplicationContext());
         nativeInitialize();
     }
 }

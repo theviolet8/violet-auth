@@ -1,8 +1,10 @@
 package app.violet.auth.crypto;
 
+import android.content.Context;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -24,6 +26,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class VaultKeyStore {
     private static final String ANDROID_KEY_STORE = "AndroidKeyStore";
     private static final VaultKeyStore BRIDGE_INSTANCE = new VaultKeyStore();
+    private static volatile Context applicationContext;
     private static final String DEFAULT_ALIAS = "app.violet.auth.vault.wrap.v1";
     private static final byte[] MAGIC = new byte[] {'V', 'A', 'K', 'W'};
     private static final byte FORMAT_VERSION = 1;
@@ -139,6 +142,19 @@ public final class VaultKeyStore {
             throw new GeneralSecurityException("Unwrapped DEK has an invalid length");
         }
         return dek;
+    }
+
+    /** Supplies the app-private context before Rust asks for the vault location. */
+    public static void initialize(Context context) {
+        if (context == null) throw new IllegalArgumentException("Context is required");
+        applicationContext = context.getApplicationContext();
+    }
+
+    /** Returns a non-backed-up, app-private vault file path. */
+    public static String bridgeVaultPath() {
+        Context context = applicationContext;
+        if (context == null) throw new IllegalStateException("Vault context is not initialized");
+        return new File(context.getNoBackupFilesDir(), "vault.dat").getAbsolutePath();
     }
 
     /** JNI entry points. DEK input/output arrays are cleared after crossing the bridge. */

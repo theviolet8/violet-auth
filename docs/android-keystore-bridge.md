@@ -79,3 +79,13 @@ Host secure-store tests cover create/load/update, duplicate create refusal, miss
 7. Confirm NativeActivity/JNI initialization on a real Android runtime.
 
 Successful CI build or test-APK compilation is not proof of runtime Keystore behavior. Device/emulator execution and independent security review remain release gates.
+
+
+## M7.4 application vault integration
+
+- Added `VaultSession` in `src/app_vault.rs` to own the loaded account collection and persist imports through `secure_store`.
+- Android supplies the vault file path from `Context.getNoBackupFilesDir()`; the vault is stored as `vault.dat` in app-private, non-backed-up storage.
+- The NativeActivity initializes the application context before publishing the JNI VM. Rust waits briefly for this callback because NativeActivity may start its native thread while `onCreate` is still completing.
+- On startup, the app opens an existing vault or creates an empty one only when the file is absent. An existing corrupt vault, missing Keystore key, or unwrap failure is surfaced as unavailable and is never reset automatically.
+- Manual `otpauth://` import is connected to the session; account changes are persisted before the UI reports success. Duplicate issuer/account labels are rejected.
+- This is initial integration, not device validation. Android Keystore, JNI startup ordering, and UI behavior still require Android 8/API 26 and newer runtime tests. The host fake provider is test-only.

@@ -39,7 +39,7 @@ mod android {
     use super::{DekKeyProvider, KeyProviderError};
     use jni::{
         JNIEnv, JavaVM,
-        objects::{JByteArray, JClass, JObject, JValue},
+        objects::{JByteArray, JValue},
         sys::{JNIEnv as RawJNIEnv, jclass},
     };
     use std::sync::OnceLock;
@@ -115,8 +115,18 @@ mod android {
                 return Err(KeyProviderError::PlatformFailure);
             }
             let output = JByteArray::from(result);
-            env.convert_byte_array(output)
-                .map_err(|_| KeyProviderError::PlatformFailure)
+            let mut bytes = env
+                .convert_byte_array(&output)
+                .map_err(|_| KeyProviderError::PlatformFailure)?;
+            if method == "bridgeUnwrapDek" {
+                let _ = env.call_static_method(
+                    class,
+                    "bridgeClearBytes",
+                    "([B)V",
+                    &[JValue::Object(&output)],
+                );
+            }
+            Ok(bytes)
         }
     }
 

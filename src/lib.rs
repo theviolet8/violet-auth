@@ -1,4 +1,5 @@
 pub mod otp;
+pub mod otpauth;
 
 slint::slint! {
     export component MainWindow inherits Window {

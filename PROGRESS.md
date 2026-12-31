@@ -169,3 +169,13 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Updated .github/workflows/android.yml to initialize the runner repository explicitly with `git init --object-format=sha256`, then authenticate and fetch `main`. Applied to both host-test and Android build jobs. This avoids actions/checkout's SHA-1 initialized working tree for this SHA-256 repository.
 - Verification status: workflow change committed; follow-up run has not yet been inspected. No claim that Rust tests or APK build pass. If checkout succeeds, subsequent build/test errors (if any) will be diagnosed separately.
 - CI fix commit: b4e9f3013f9bc95fbda48b5b39f9efed372725431f2c9be11f36ea11baaf2307.
+
+
+## 2026-12-31 — M5.5 CI follow-up diagnosis and environment fix
+
+- Inspected completed GitHub Actions run #57 (run ID 52932519270), prompted by the user's screenshots.
+- Confirmed the custom SHA-256 checkout succeeds in rust-host-tests. The Rust job then reached Cargo compilation and failed in yeslogic-fontconfig-sys because the Ubuntu runner lacked the system Fontconfig development package (`fontconfig.pc`); exit code 101. This is a CI host dependency failure, not a Rust test assertion failure.
+- Confirmed Android job still used actions/checkout@v4 and failed with the same `mismatched algorithms: client sha1; server sha256` before all Android setup steps.
+- Updated .github/workflows/android.yml: both jobs now use the explicit SHA-256 Git initialization/fetch; Rust host-test job installs `pkg-config` and `libfontconfig1-dev` before Cargo.
+- Verification: change committed as b7f022f3d4d89efa94aec6bebcbf68d57f57516a0b1a37b6dc113c544e6ce28a. No workflow run was returned yet for this commit at time of writing. Therefore Rust tests and Android APK build remain unverified.
+- Next: inspect the new workflow run. If host build exposes additional missing native dependencies, add only dependencies evidenced by logs. Once CI advances, fix any real compiler/test failures, then complete Android Keystore adapter.

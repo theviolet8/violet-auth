@@ -1,16 +1,16 @@
 feature,area,priority,status,notes
-Offline TOTP,core,must,planned,RFC 6238
-SHA-1,core,must,planned,Compatibility baseline
-SHA-256 and SHA-512,core,should,planned,Validate URI parameters
-Manual entry,account,must,planned,Strict Base32 validation
+Offline TOTP,core,must,yes,Implemented in Rust core with RFC vector tests
+SHA-1,core,must,yes,Implemented and covered by RFC test vectors
+SHA-256 and SHA-512,core,should,yes,Implemented and covered by RFC test vectors
+Manual entry,account,must,yes,Strict otpauth URI parser and manual URI import flow
 QR enrollment,account,must,planned,Camera permission and URI validation
-Encrypted local vault,security,must,planned,Threat model and review required
-Android Keystore,security,must,planned,Validate real-device behavior
+Encrypted local vault,security,must,partial,XChaCha20-Poly1305 vault lifecycle; Android runtime validation pending
+Android Keystore,security,must,partial,JNI adapter and wrapped DEK lifecycle compile; runtime validation pending
 Biometric unlock,security,should,planned,Safe credential fallback
-Copy OTP,core,must,planned,Explicit user action
-Countdown,core,must,planned,Handle wall-clock changes
-Search,usability,should,planned,Local-only
-Edit/delete,account,must,planned,Confirm destructive action
+Copy OTP,core,must,partial,Explicit account-name lookup and Android clipboard bridge; device validation pending
+Countdown,core,must,yes,TOTP expiry shown in display summary
+Search,usability,should,partial,Local case-insensitive issuer/account filtering in vault API; UI control pending
+Edit/delete,account,must,partial,Safe exact-identity delete API and persistence tests; UI confirmation pending; edit not implemented
 Light/dark themes,design,should,planned,Accessible contrast
 AMOLED theme,design,could,planned,Optional pure-black surfaces
 Encrypted backup/restore,backup,must,planned,After vault design

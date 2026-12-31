@@ -17,11 +17,15 @@ slint::slint! {
         in-out property<bool> splash-visible: true;
         in-out property<string> account-uri: "";
         in-out property<string> account-name: "";
+        in-out property<string> search-query: "";
+        in-out property<bool> delete-confirmation-visible: false;
         in-out property<string> account-summary: "Preparing secure vault…";
         in-out property<string> vault-status: "Opening local vault…";
         callback add-account-requested(string);
         callback copy-code-requested(string);
         callback advance-hotp-requested(string);
+        callback search-requested(string);
+        callback remove-account-requested(string);
         private property<bool> pulse: false;
 
         Timer {
@@ -142,6 +146,12 @@ slint::slint! {
                     }
                 }
                 TextInput {
+                    text <=> root.search-query;
+                    color: rgb(241, 246, 243);
+                    font-size: 13px;
+                    edited => { root.search-requested(self.text); }
+                }
+                TextInput {
                     text <=> root.account-uri;
                     color: rgb(241, 246, 243);
                     font-size: 13px;
@@ -150,6 +160,43 @@ slint::slint! {
                     text <=> root.account-name;
                     color: rgb(241, 246, 243);
                     font-size: 13px;
+                }
+                Rectangle {
+                    background: rgb(12, 64, 49);
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: rgb(217, 183, 91);
+                    height: 44px;
+                    Text {
+                        text: root.delete-confirmation-visible ? "Confirm delete account" : "Delete selected account";
+                        color: rgb(230, 197, 109);
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => {
+                            if (root.delete-confirmation-visible) {
+                                root.remove-account-requested(root.account-name);
+                                root.delete-confirmation-visible = false;
+                            } else {
+                                root.delete-confirmation-visible = true;
+                            }
+                        }
+                    }
+                }
+                if root.delete-confirmation-visible: Rectangle {
+                    background: rgb(73, 45, 30);
+                    border-radius: 10px;
+                    height: 40px;
+                    Text {
+                        text: "Tap delete again to confirm, or cancel";
+                        color: rgb(255, 224, 190);
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea {
+                        clicked => { root.delete-confirmation-visible = false; }
+                    }
                 }
                 Rectangle {
                     background: rgb(19, 132, 94);
@@ -267,7 +314,10 @@ pub fn android_main(app: slint::android::AndroidApp) {
                             .unwrap_or(0);
                         if let Some(ui) = weak_refresh.upgrade() {
                             ui.set_account_summary(
-                                session_for_refresh.borrow().display_summary(now).into(),
+                                session_for_refresh.borrow().display_summary_filtered(
+                                    now,
+                                    weak_refresh.upgrade().map(|window| window.get_search_query().to_string()).unwrap_or_default().as_str(),
+                                ).into(),
                             );
                         }
                     },
@@ -328,6 +378,49 @@ pub fn android_main(app: slint::android::AndroidApp) {
                                     "Account name is ambiguous; use a unique name".into(),
                                 ),
                             Err(_) => ui.set_vault_status("Could not advance HOTP counter".into()),
+                        }
+                    }
+                });
+
+                let weak_search = ui.as_weak();
+                let session_for_search = Rc::clone(&session);
+                ui.on_search_requested(move |query| {
+                    let now = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|duration| duration.as_secs())
+                        .unwrap_or(0);
+                    if let Some(ui) = weak_search.upgrade() {
+                        ui.set_account_summary(
+                            session_for_search.borrow().display_summary_filtered(now, query.as_str()).into(),
+                        );
+                    }
+                });
+
+                let weak_remove = ui.as_weak();
+                let session_for_remove = Rc::clone(&session);
+                ui.on_remove_account_requested(move |account_name| {
+                    let result = session_for_remove.borrow_mut().remove_account(None, account_name.as_str());
+                    if let Some(ui) = weak_remove.upgrade() {
+                        match result {
+                            Ok(()) => {
+                                let now = SystemTime::now()
+                                    .duration_since(UNIX_EPOCH)
+                                    .map(|duration| duration.as_secs())
+                                    .unwrap_or(0);
+                                let query = ui.get_search_query().to_string();
+                                ui.set_account_summary(
+                                    session_for_remove.borrow().display_summary_filtered(now, query.as_str()).into(),
+                                );
+                                ui.set_vault_status("Account deleted from encrypted vault".into());
+                                ui.set_account_name("".into());
+                            }
+                            Err(crate::app_vault::AppVaultError::AmbiguousAccount) => {
+                                ui.set_vault_status("Name is ambiguous; cannot safely delete".into())
+                            }
+                            Err(crate::app_vault::AppVaultError::AccountNotFound) => {
+                                ui.set_vault_status("Account not found".into())
+                            }
+                            Err(_) => ui.set_vault_status("Could not delete account; vault unchanged".into()),
                         }
                     }
                 });

@@ -4,12 +4,23 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M3 — Android packaging hardening and encrypted-vault design
-- Status: Gradle shell and adaptive launcher resources committed; vault design proposal committed; build validation still pending
+- Milestone: M4 — Android 8–17 compatibility revision and Rust vault AEAD prototype
+- Status: API 26–37 compatibility configuration committed; encrypted envelope prototype and tests authored; CI execution pending
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
-- The supplied VA artwork remains the source of truth for the final mark. The Android adaptive icon currently uses a vector approximation, not the exact uploaded raster crop.
+- User-approved compatibility requirement: Android 8.0 (API 26) minimum through Android 17 (API 37) and later supported Android versions.
+
+## Android compatibility policy
+
+- minSdk = 26 (Android 8.0 Oreo).
+- compileSdk = 37 (Android 17).
+- targetSdk = 37 (Android 17).
+- Android 8.0–17 compatibility is a product requirement, not yet a verified runtime result.
+- New Android APIs must be guarded; features unavailable on API 26 need a safe fallback or must be disabled.
+- Current native ABI lane: arm64-v8a only.
+- Required runtime matrix: API 26, 28, 31, 36 and 37.
+- Large-screen/resizable behavior must be validated for Android 17 target behavior.
 
 ## Product direction
 
@@ -17,45 +28,48 @@ This file is the source of truth for the next contributor. Update and commit it 
 - Rust for OTP, domain, cryptography, and storage logic.
 - Slint is the initial UI, pending CI and device validation.
 - MVP: secure local TOTP flow; HOTP follows after core validation.
-- Android 16 is API 36; Android 17 is API 37. Initial stable build lane targets API 36.
 - No telemetry, cloud sync, account system, or INTERNET permission in MVP.
 - Brand palette: deep emerald backgrounds, emerald action colors, gold VA identity accent. No violet UI accent.
 
 ## Completed implementation and design
 
 - [x] Rust cdylib crate with Slint Android backend entry point.
-- [x] Android NativeActivity manifest.
-- [x] Android Gradle settings, root plugin config, app module config and Gradle properties.
-- [x] Android emerald launch theme.
-- [x] Adaptive launcher icon resources with deep emerald background and gold VA-inspired vector mark.
-- [x] Manifest wired to adaptive launcher icon and emerald theme.
+- [x] Android NativeActivity manifest and Gradle project configuration.
+- [x] Android app minSdk 26, compileSdk 37, targetSdk 37.
+- [x] CI SDK installation updated to Android platform 37.
+- [x] Android emerald launch theme and adaptive VA-inspired launcher icon.
 - [x] arm64-v8a GitHub Actions build workflow.
 - [x] HOTP RFC 4226 and TOTP RFC 6238 core using HMAC-SHA-1/SHA-256/SHA-512.
 - [x] RFC known-answer tests authored.
-- [x] Strict core otpauth:// TOTP/HOTP parser with Base32 decoding and redacted Debug output.
-- [x] CI workflow runs cargo test --lib before Android packaging.
-- [x] Emerald/gold design tokens and brand/motion specification.
-- [x] Slint splash-to-home transition authored (~2.1s intro, ambient pulse and fade).
-- [x] Encrypted vault threat model, envelope proposal, key roles, backup/recovery and test plan documented.
-- [x] replica/build-log.md added.
+- [x] Strict core otpauth:// TOTP/HOTP parser with Base32 decoding.
+- [x] OtpAccount Debug output redacts seed bytes.
+- [x] OtpAccount drop path zeroizes decoded seed Vec best-effort.
+- [x] Versioned XChaCha20-Poly1305 encrypted envelope prototype.
+- [x] OS CSPRNG nonce generation (192-bit) for every vault seal.
+- [x] AEAD authenticates magic/version header; strict 1 MiB bounds.
+- [x] Vault tests authored for round-trip, nonce uniqueness, wrong key, tampering, bad header, truncation and oversized payload.
+- [x] Android 8–17 compatibility policy and runtime test matrix documented.
+- [x] docs/vault-prototype.md documents implementation and security boundaries.
+- [x] Encrypted vault threat model and key-role proposal documented.
 
 ## Pending validation and implementation
 
-- [ ] GitHub Actions build and Rust unit tests must execute successfully.
-- [ ] Verify splash and launcher icon on Android 16 and 17.
-- [ ] Replace vector approximation with the exact supplied VA monogram crop if binary asset upload is available.
-- [ ] Connect add-account flow to URI parser and OTP core.
-- [ ] Validate Android Keystore integration and JNI bridge.
-- [ ] Implement vault only after reviewing the design and benchmarking KDF parameters.
-- [ ] Secret zeroization/lifetime review.
-- [ ] Account persistence, QR scanning, biometric unlock and user-facing TOTP countdown.
+- [ ] GitHub Actions Rust tests and Android APK build must execute successfully.
+- [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
+- [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
+- [ ] Implement Android Keystore AES-GCM wrapping bridge and test on API 26, 36 and 37.
+- [ ] Implement DEK generation and key lifecycle through Android Keystore-backed design.
+- [ ] Add atomic app-private encrypted file storage and vault serialization.
+- [ ] Connect add-account flow to URI parser, OTP core and vault.
+- [ ] QR scanning, biometric unlock, clipboard policy and user-facing countdown.
+- [ ] Independent security review before production release.
 
-## Toolchain baseline (proposed; CI confirmation pending)
+## Toolchain baseline (pending CI confirmation)
 
 - Slint: 1.19.x (backend-android-activity-06, Skia renderer)
 - Rust target: aarch64-linux-android
 - Android NDK: r30 (30.0.16248370)
-- compileSdk / targetSdk: 36
+- compileSdk / targetSdk: 37
 - minSdk: 26
 - Java: 17
 - Android Gradle Plugin: 9.4.0 / Gradle 9.6.0
@@ -68,33 +82,35 @@ This file is the source of truth for the next contributor. Update and commit it 
 | M1 | Rust + Slint Android scaffold | Scaffold committed; build pending |
 | M2 | HOTP/TOTP core and otpauth parser | Implemented; test execution pending |
 | M2.1 | Emerald brand and animated splash | UI/tokens committed; device validation pending |
-| M3 | Android packaging hardening and vault design | Gradle shell and vault proposal committed; validation pending |
-| M4 | Secure vault prototype and Android Keystore bridge | Pending |
-| M5 | Add account → encrypted persistence → live TOTP → copy | Pending |
-| M6 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
-| M7 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |
+| M3 | Android packaging and vault threat model | Design/config committed; build pending |
+| M4 | Android 8–17 policy and Rust AEAD vault prototype | Implemented; CI validation pending |
+| M5 | Android Keystore bridge and encrypted persistence | Pending |
+| M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
+| M7 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
+| M8 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |
 
 ## Security gates
 
-Never claim production readiness without independent review. Use maintained, vetted crates and platform APIs. Document KDF, AEAD, nonce, key lifecycle, backup, and recovery decisions. Never log secrets or commit real OTP seeds, vaults, signing keys, or passwords. Debug APKs must not be presented as production releases.
+Never claim production readiness without independent review. Use maintained, vetted crates and platform APIs. Never log secrets or commit real OTP seeds, vaults, signing keys, or passwords. Debug APKs must not be presented as production releases. Zeroization is best-effort, not a guarantee that every memory copy has been erased.
 
 ## Current limitations
 
 - No successful GitHub Actions build or test run is confirmed.
-- Splash code has been authored but not compiled or run on device.
-- Android 17 API 37 runtime compatibility remains unverified.
-- Launcher icon is a vector approximation of the supplied monogram, not the exact image.
-- OTP and URI parser are not connected to UI or persistence.
-- Vault design is a proposal; no vault encryption/storage code is implemented.
-- Keystore/JNI, secret zeroization, QR and biometric authentication are not implemented.
+- Android 8–17 compatibility is configured but not verified on physical devices/emulators.
+- Only arm64-v8a is currently packaged.
+- Splash code has been authored but not device-tested.
+- Launcher icon is a vector approximation of the supplied monogram, not the exact raster artwork.
+- Vault AEAD prototype accepts a caller-owned key; it does not yet wrap/store that key.
+- Android Keystore bridge, persistent vault file, biometric authentication and backup are not implemented.
+- OTP/parser/vault are not yet connected to the app UI.
 
 ## Next actions
 
-1. Inspect GitHub Actions and fix build/test errors from actual logs.
-2. Confirm Gradle plugin/toolchain versions resolve in CI.
-3. Validate the Slint NativeActivity app launches and splash transitions on API 36, then API 37.
-4. Prototype Android Keystore wrap/unwrap through a minimal JNI bridge and integration test it.
-5. Independently review the vault envelope and only then implement persistence.
+1. Confirm GitHub Actions runs after the API 37 change and fix errors using actual logs.
+2. Confirm cargo test --lib passes, including vault tests.
+3. Add and test Android Keystore AES-GCM wrap/unwrap bridge, keeping the DEK out of persistent plaintext storage.
+4. Implement atomic app-private vault persistence and bounded serialization.
+5. Build the add-account UI flow and connect parser → OTP → vault.
 
 ## Handoff reading order
 
@@ -107,9 +123,10 @@ Never claim production readiness without independent review. Use maintained, vet
 7. docs/android-build-spike.md
 8. docs/otp-core.md
 9. docs/vault-design.md
-10. replica/design/tokens.json
-11. replica/design/brand-system.md
-12. replica/build-log.md
-13. docs/handoff.md
+10. docs/vault-prototype.md
+11. replica/design/tokens.json
+12. replica/design/brand-system.md
+13. replica/build-log.md
+14. docs/handoff.md
 
 At every checkpoint, record completed work, files changed, commands and test results, blockers, commit SHA, and the exact next action.

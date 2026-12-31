@@ -39,3 +39,8 @@ Tests are committed but have not yet been executed in this environment because R
 The otpauth module now parses TOTP and HOTP URIs with the url crate, decodes Base32 secrets, applies standard defaults (SHA-1, six digits, 30-second TOTP period), and validates type-specific fields. Duplicate and unknown query parameters are rejected. If issuer appears in both the label prefix and issuer query parameter, the values must agree. OtpAccount's Debug implementation redacts the decoded secret.
 
 The parser currently supports the core Google Authenticator key URI fields only. Compatibility with vendor-specific extension parameters has not been added. The URI parser tests are committed but await execution in CI.
+
+
+## Current implementation status — M7.11
+
+The historical "not implemented yet" list above is superseded for these areas: the repository now includes an `otpauth://` parser and Base32 decoding, HOTP/TOTP code paths for SHA-1/SHA-256/SHA-512, account-level integration, TOTP remaining-time calculation, HOTP advancement, and account summary/card projections. Rust host tests passed in Actions run #154. QR camera capture, broader compatibility validation, and end-to-end Android UI tests remain outstanding.

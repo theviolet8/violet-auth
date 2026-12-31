@@ -27,6 +27,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [x] Android NativeActivity manifest and Gradle packaging project.
 - [x] arm64-v8a GitHub Actions build workflow.
 - [x] Record SDK/NDK/API decisions and compatibility caveats in docs/android-build-spike.md.
+- [x] Review placeholder layout against Slint's layout model and remove an unsupported property placement.
 - [ ] Confirm first CI build succeeds and resolve any failures.
 - [ ] Install and smoke-test on Android 16 (API 36).
 - [ ] Install and smoke-test on Android 17 (API 37).
@@ -60,17 +61,18 @@ Never claim production readiness without independent review. Do not invent crypt
 
 ## Current limitations
 
-- The CI pipeline has not executed yet; dependency or Gradle compatibility issues may require adjustments.
+- GitHub Actions workflow has been added, but no run is visible for the latest scaffold commits yet; build status is therefore unknown.
 - Android 17 API 37 is documented, but the initial stable build lane targets API 36. Runtime compatibility must be verified on API 37.
 - QR scanning, Android Keystore integration, biometric authentication, OTP generation and persistence are not implemented in this scaffold checkpoint.
-- Local Android SDK/NDK and emulator build were not available/used in this session.
+- Local Android SDK/NDK and emulator build were not run in this session.
 
 ## Next actions
 
-1. Inspect and fix the first GitHub Actions Android build result.
-2. Verify launch on API 36 and API 37 emulators/devices.
-3. If Slint's NativeActivity integration is sound, implement RFC 4226/6238 OTP primitives and known-answer tests.
-4. Add strict otpauth URI parsing before starting the vault.
+1. Confirm GitHub Actions is enabled for the repository and trigger the Android build workflow.
+2. Fix the first CI compiler/packaging errors based on the actual logs.
+3. Verify launch on API 36 and API 37 emulators/devices.
+4. If Slint's NativeActivity integration is sound, implement RFC 4226/6238 OTP primitives and known-answer tests.
+5. Add strict otpauth URI parsing before starting the vault.
 
 ## Handoff reading order
 

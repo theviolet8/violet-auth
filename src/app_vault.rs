@@ -77,8 +77,15 @@ impl<P: DekKeyProvider> VaultSession<P> {
     }
 
     /// Returns the current OTP for a uniquely named account without exposing its secret.
-    pub fn code_for_account(&self, account_name: &str, unix_time: u64) -> Result<String, AppVaultError> {
-        let mut matches = self.accounts.iter().filter(|account| account.account_name == account_name);
+    pub fn code_for_account(
+        &self,
+        account_name: &str,
+        unix_time: u64,
+    ) -> Result<String, AppVaultError> {
+        let mut matches = self
+            .accounts
+            .iter()
+            .filter(|account| account.account_name == account_name);
         let account = matches.next().ok_or(AppVaultError::AccountNotFound)?;
         if matches.next().is_some() {
             return Err(AppVaultError::AmbiguousAccount);
@@ -97,7 +104,8 @@ impl<P: DekKeyProvider> VaultSession<P> {
                 account.digits,
                 account.algorithm,
             ),
-        }.map_err(|_| AppVaultError::Storage(SecureStoreError::InvalidData))
+        }
+        .map_err(|_| AppVaultError::Storage(SecureStoreError::InvalidData))
     }
 
     /// Advances and persists a uniquely named HOTP account.
@@ -246,11 +254,21 @@ mod tests {
     fn code_lookup_returns_current_value_and_rejects_ambiguous_names() {
         let path = path();
         let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
-        session.import_uri("otpauth://totp/Example:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap();
+        session
+            .import_uri("otpauth://totp/Example:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+            .unwrap();
         assert_eq!(session.code_for_account("alice", 59).unwrap(), "287082");
-        session.import_uri("otpauth://totp/Other:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
-        assert!(matches!(session.code_for_account("alice", 59), Err(AppVaultError::AmbiguousAccount)));
-        assert!(matches!(session.code_for_account("missing", 59), Err(AppVaultError::AccountNotFound)));
+        session
+            .import_uri("otpauth://totp/Other:alice?secret=JBSWY3DPEHPK3PXP")
+            .unwrap();
+        assert!(matches!(
+            session.code_for_account("alice", 59),
+            Err(AppVaultError::AmbiguousAccount)
+        ));
+        assert!(matches!(
+            session.code_for_account("missing", 59),
+            Err(AppVaultError::AccountNotFound)
+        ));
         let _ = fs::remove_file(path);
     }
 

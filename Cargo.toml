@@ -19,7 +19,7 @@ url = "2.5"
 zeroize = "1.8"
 sha1 = "0.10"
 sha2 = "0.10"
-slint = { version = "1.19.0", default-features = false, features = ["backend-android-activity-06", "renderer-skia"] }
+slint = { version = "1.19.0", default-features = false, features = ["backend-android-activity-06", "renderer-skia", "compat-1-18"] }
 
 [profile.release]
 codegen-units = 1

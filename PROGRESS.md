@@ -267,3 +267,12 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 
 
 - Follow-up run #79 confirmed `cargo fmt --all` successfully formatted all five Rust source files (5 files changed, 253 insertions, 67 deletions). The formatter commit push was rejected because a concurrent documentation commit had advanced `main` after the formatter job's checkout. Updated the formatter step to fetch the latest `main`, rebase its formatting commit, and then push. This is a CI race-condition correction; the dependent validation jobs were correctly skipped because the formatting commit was not published. Awaiting the next run to verify the rebase/push and downstream checks.
+
+
+## 2026-12-31 — M6.5 CI green after Rust formatting correction
+
+- Inspected GitHub Actions run #81 (ID `52940349659`). The formatter job completed successfully. The Rust host job passed `cargo fmt --all -- --check` and `cargo test --lib`; the test log confirms 18 passed, 0 failed. The Android ARM64 job also completed successfully through native Rust compilation, Gradle `assembleDebug`, and debug APK artifact upload.
+- Overall workflow run #81 conclusion: success. This resolves the formatting gate failure observed in runs #74–#79. The earlier run #79 formatter commit hit a non-fast-forward race; the updated workflow now fetches and rebases on the latest `main` before pushing. Run #81 verified the corrected pipeline end-to-end.
+- This validates formatting, host unit tests, and Android ARM64 debug packaging only. It does not establish physical-device launch, Android 8–newer runtime compatibility, Keystore integration, or production release readiness.
+- Android minimum remains API 26 (Android 8); compile/target SDK remain practical CI values and Android 17 is not a special project target.
+- Next implementation gate: inspect current Android module/JNI structure and implement the Android Keystore DEK-wrapping bridge with focused tests before connecting vault persistence to the UI.

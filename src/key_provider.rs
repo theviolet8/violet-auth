@@ -115,7 +115,7 @@ mod android {
                 return Err(KeyProviderError::PlatformFailure);
             }
             let output = JByteArray::from(result);
-            let mut bytes = env
+            let bytes = env
                 .convert_byte_array(&output)
                 .map_err(|_| KeyProviderError::PlatformFailure)?;
             if method == "bridgeUnwrapDek" {

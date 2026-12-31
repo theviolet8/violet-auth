@@ -213,6 +213,27 @@ pub fn android_main(app: slint::android::AndroidApp) {
                 ui.set_account_summary(session.borrow().display_summary(now).into());
                 ui.set_vault_status("Secure local vault ready".into());
 
+                // Recompute TOTP values once per second. HOTP values remain
+                // stable until their counter is explicitly advanced.
+                let mut refresh_timer = slint::Timer::default();
+                let weak_refresh = ui.as_weak();
+                let session_for_refresh = Rc::clone(&session);
+                refresh_timer.start(
+                    slint::TimerMode::Repeated,
+                    Duration::from_secs(1),
+                    move || {
+                        let now = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map(|duration| duration.as_secs())
+                            .unwrap_or(0);
+                        if let Some(ui) = weak_refresh.upgrade() {
+                            ui.set_account_summary(
+                                session_for_refresh.borrow().display_summary(now).into(),
+                            );
+                        }
+                    },
+                );
+
                 let weak = ui.as_weak();
                 let session_for_import = Rc::clone(&session);
                 ui.on_add_account_requested(move |uri| {

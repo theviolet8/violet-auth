@@ -190,3 +190,14 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Commits: Cargo.toml `899f5c13f53bca6afe597f2f337455c02f82e4b704c2ae1e1e098114d86ec42c`; workflow `6ccd4b609216d45f5f0b76271570b33f510b4ea319b9dbd3e1d42afa9f495b47`.
 - No workflow result for the latest workflow commit was visible at checkpoint time. Rust tests, Android native build, APK packaging, and device compatibility are still unverified.
 - Next: inspect the new CI run. Resolve actual compiler/build failures based on logs; do not mark APK ready until the artifact exists.
+
+
+## 2026-12-31 — M5.7 follow-up CI failures diagnosed and corrected
+
+- Inspected workflow run #63 (52934020518), including both job logs.
+- SHA-256 checkout now succeeds. The prior Slint compatibility-feature error is gone and compilation reaches the app crate.
+- Rust host compilation then fails parsing Slint color tokens such as `#13845e` and `#8eaa9c` as malformed numeric exponents. Replaced all six-digit hex color tokens in `src/lib.rs` with explicit `rgb(r, g, b)` constructors to avoid ambiguous lexer parsing.
+- Android setup action v4 succeeds. The SDK package installation then fails because `platforms;android-37` is not present in the runner's SDK package index (`Failed to find package 'platforms;android-37'`). Updated Android compileSdk/targetSdk and CI platform installation to API 36, which is available in the runner.
+- Compatibility clarification: minSdk remains 26 (Android 8). API 37 / Android 17 remains a required runtime test target; targetSdk 36 does not prevent installation on Android 17, but API 37 behavior still needs device/emulator verification. We will only raise compile/target SDK after the corresponding platform package is actually available.
+- Commits: `899f5c13...` (Slint feature), `6ccd4b6...` (SDK setup v4), `32fe4cea...` (diagnosis); current corrective commits are recorded in Git history.
+- No green CI run or APK is claimed yet. Next step is to inspect the next Actions run and fix only errors shown by its logs.

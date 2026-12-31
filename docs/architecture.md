@@ -61,3 +61,8 @@ Do not infer API levels from marketing version names. Verify Android 16/17 API l
 ## CI/release
 
 PR checks: fmt, clippy with warnings denied, tests, dependency audit. Android workflow produces clearly labeled test/debug APK artifacts. Signed release only with owner-provided signing secrets; never commit keystores or passwords. Publish checksums and provenance where practical.
+
+
+## Implementation status update — 2026-12-31
+
+This document began as an architecture proposal. The current implementation is a Rust core with Slint UI and an Android NativeActivity/Java platform bridge. Implemented slices include OTP/URI parsing, encrypted storage/vault lifecycle prototypes, Android Keystore DEK wrapping via JNI, app-level import/search/delete/HOTP operations, and code projection. The architecture is not complete: repeated account-card UI and issuer-aware edit selection, backup/restore, complete lock/authentication lifecycle, QR scanning, and full device validation remain open. See `PROGRESS.md` for the authoritative checkpoint.

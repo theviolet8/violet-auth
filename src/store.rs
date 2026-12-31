@@ -58,50 +58,56 @@ pub fn encode_accounts(accounts: &[OtpAccount]) -> Result<Vec<u8>, StoreError> {
         return Err(StoreError::LimitExceeded);
     }
     let mut out = Vec::new();
-    out.extend_from_slice(PAYLOAD_MAGIC);
-    put_u32(&mut out, accounts.len())?;
-    for account in accounts {
-        if account.secret.is_empty() || account.secret.len() > MAX_SECRET {
-            return Err(StoreError::LimitExceeded);
-        }
-        out.push(match account.kind {
-            OtpKind::Totp => 0,
-            OtpKind::Hotp => 1,
-        });
-        out.push(match account.algorithm {
-            OtpAlgorithm::Sha1 => 1,
-            OtpAlgorithm::Sha256 => 2,
-            OtpAlgorithm::Sha512 => 3,
-        });
-        out.push(account.digits as u8);
-        match account.issuer.as_deref() {
-            Some(issuer) => {
-                out.push(1);
-                put_text(&mut out, issuer)?;
+    let result = (|| -> Result<(), StoreError> {
+        out.extend_from_slice(PAYLOAD_MAGIC);
+        put_u32(&mut out, accounts.len())?;
+        for account in accounts {
+            if account.secret.is_empty() || account.secret.len() > MAX_SECRET {
+                return Err(StoreError::LimitExceeded);
             }
-            None => out.push(0),
-        }
-        put_text(&mut out, &account.account_name)?;
-        put_u32(&mut out, account.secret.len())?;
-        out.extend_from_slice(&account.secret);
-        match account.kind {
-            OtpKind::Totp => {
-                let period = account
-                    .period
-                    .filter(|v| *v > 0)
-                    .ok_or(StoreError::InvalidPayload)?;
-                put_u64(&mut out, period);
+            out.push(match account.kind {
+                OtpKind::Totp => 0,
+                OtpKind::Hotp => 1,
+            });
+            out.push(match account.algorithm {
+                OtpAlgorithm::Sha1 => 1,
+                OtpAlgorithm::Sha256 => 2,
+                OtpAlgorithm::Sha512 => 3,
+            });
+            out.push(account.digits as u8);
+            match account.issuer.as_deref() {
+                Some(issuer) => {
+                    out.push(1);
+                    put_text(&mut out, issuer)?;
+                }
+                None => out.push(0),
             }
-            OtpKind::Hotp => {
-                let counter = account.counter.ok_or(StoreError::InvalidPayload)?;
-                put_u64(&mut out, counter);
+            put_text(&mut out, &account.account_name)?;
+            put_u32(&mut out, account.secret.len())?;
+            out.extend_from_slice(&account.secret);
+            match account.kind {
+                OtpKind::Totp => {
+                    let period = account
+                        .period
+                        .filter(|v| *v > 0)
+                        .ok_or(StoreError::InvalidPayload)?;
+                    put_u64(&mut out, period);
+                }
+                OtpKind::Hotp => {
+                    let counter = account.counter.ok_or(StoreError::InvalidPayload)?;
+                    put_u64(&mut out, counter);
+                }
+            }
+            if out.len() > MAX_PLAINTEXT_LEN {
+                return Err(StoreError::LimitExceeded);
             }
         }
-        if out.len() > MAX_PLAINTEXT_LEN {
-            return Err(StoreError::LimitExceeded);
-        }
+        Ok(())
+    })();
+    if result.is_err() {
+        out.zeroize();
     }
-    Ok(out)
+    result.map(|()| out)
 }
 
 struct Reader<'a> {

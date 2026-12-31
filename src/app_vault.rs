@@ -156,7 +156,7 @@ mod tests {
         let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
         assert_eq!(session.account_count(), 0);
         session
-            .import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP")
+            .import_uri("undefined")
             .unwrap();
         assert_eq!(session.account_count(), 1);
         assert!(session.display_summary(59).contains("287082"));

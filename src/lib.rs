@@ -7,13 +7,13 @@ slint::slint! {
         VerticalLayout {
             padding: 24px;
             spacing: 20px;
-            Text { text: "VIOLET AUTH"; color: #c4a7ff; font-size: 13px; letter-spacing: 2px; horizontal-alignment: center; }
+            Text { text: "VIOLET AUTH"; color: #c4a7ff; font-size: 13px; horizontal-alignment: center; }
             Text { text: "Your codes,\nyour device."; color: #f4f1fa; font-size: 32px; font-weight: 700; horizontal-alignment: center; }
             Rectangle {
                 background: #1b1c25;
                 border-radius: 18px;
-                padding: 20px;
                 VerticalLayout {
+                    padding: 20px;
                     spacing: 12px;
                     Text { text: "No accounts yet"; color: #f4f1fa; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
                     Text { text: "Add an authenticator account to see your one-time codes here."; color: #aaa6b5; font-size: 14px; horizontal-alignment: center; wrap: word-wrap; }

@@ -4,12 +4,14 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M7.8 — TOTP expiration countdown added; CI validation pending
-- Status: Run #141 is green across formatter, Rust host tests, Android ARM64 native build, Gradle debug APK, and AndroidTest APK packaging. M7.8 adds a tested TOTP remaining-time helper and displays expiry seconds alongside each TOTP code in the refreshed account summary. The new commits still require their own CI run. Android runtime/device testing remains outstanding.
+- Milestone: **M7.11 — account-card projection and issuer-aware rename API foundation**
+- Status: Latest verified GitHub Actions run #154 passed all three jobs: Rust formatting, Rust host tests, and Android ARM64 build/package. A debug APK and AndroidTest APK were produced. AndroidTest was packaged only; no emulator/physical-device execution or launch verification is recorded.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
+- Latest implementation commit: `4d8723e1da831becfc3885e963708859ecd66d2c6686b7e61ac59147cf0588cf`
+- Latest verified workflow: https://github.com/theviolet8/violet-auth/actions/runs/52980485089
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
-- User-approved compatibility requirement: Android 8.0 (API 26) minimum; support later Android versions without chasing each newest API target.
+- User-approved compatibility requirement: Android 8.0 (API 26) minimum; support later Android versions.
 
 ## Android compatibility policy
 
@@ -419,3 +421,15 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Added host regression tests for duplicate-name card identity, issuer filtering, secret redaction, exact-issuer rename, duplicate destination rejection, and persistence after reopening.
 - This milestone is currently API/model foundation only: the Slint screen has not yet been converted to repeated visual cards or wired to issuer-aware selection/edit controls. CI for commit `4d8723e1da831becfc3885e963708859ecd66d2c6686b7e61ac59147cf0588cf` must pass before marking the change verified.
 - Android runtime/emulator tests remain unexecuted; packaging the Android instrumentation APK is not the same as running its tests.
+
+
+## M7.11 current implementation and validation summary
+
+This checkpoint supersedes older milestone status text where it conflicts with the current repository state; historical notes remain as history.
+
+- Current Android build settings: minSdk 26, compileSdk 36, targetSdk 36; arm64-v8a native ABI only.
+- Implemented Rust functionality includes HOTP/TOTP (SHA-1/256/512), otpauth parsing, encrypted local store/vault lifecycle prototypes, Android Keystore DEK wrapping through JNI, manual account import, code summaries, TOTP countdown, HOTP advancement, search, deletion, issuer-aware rename API, and secret-free account-card projections.
+- Slint UI remains summary-oriented. Repeated account cards and issuer-aware selection/edit UI are not complete.
+- Run #154 passed formatter, Rust host tests, and Android ARM64 build/package. Instrumentation tests were packaged but not executed.
+- No physical-device/emulator launch or runtime validation is recorded. Android 8–17 compatibility remains a requirement, not a verified result.
+- Backup/restore, complete unlock/auto-lock/biometric UX, QR scanning, and independent security review remain outstanding. The project is not production-ready.

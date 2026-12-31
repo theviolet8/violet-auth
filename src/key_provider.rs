@@ -40,7 +40,7 @@ mod android {
     use jni::{
         JNIEnv, JavaVM,
         objects::{JByteArray, JClass, JObject, JValue},
-        sys::{jclass, JNIEnv as RawJNIEnv},
+        sys::{JNIEnv as RawJNIEnv, jclass},
     };
     use std::sync::OnceLock;
     use zeroize::Zeroize;
@@ -74,10 +74,7 @@ mod android {
             operation(&mut env)
         }
 
-        fn call_void(
-            env: &mut JNIEnv<'_>,
-            method: &str,
-        ) -> Result<(), KeyProviderError> {
+        fn call_void(env: &mut JNIEnv<'_>, method: &str) -> Result<(), KeyProviderError> {
             let class = env
                 .find_class("app/violet/auth/crypto/VaultKeyStore")
                 .map_err(|_| {
@@ -107,12 +104,7 @@ mod android {
                 .byte_array_from_slice(input)
                 .map_err(|_| KeyProviderError::PlatformFailure)?;
             let result = env
-                .call_static_method(
-                    class,
-                    method,
-                    "([B)[B",
-                    &[JValue::Object(&input_array)],
-                )
+                .call_static_method(class, method, "([B)[B", &[JValue::Object(&input_array)])
                 .map_err(|_| {
                     let _ = env.exception_clear();
                     KeyProviderError::PlatformFailure

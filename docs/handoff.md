@@ -20,3 +20,8 @@ If Slint is not stable on the target Android setup, evaluate a Kotlin shell with
 ## Checkpoint template
 
 For every milestone record: date, completed and pending items, files changed, commands and test results, risks/blockers, commit SHA, and the exact next action.
+
+
+## Updated next actions — M7.11
+
+The minimal Android build spike has progressed beyond the original handoff task. Actions run #154 passed formatter, Rust host tests, and ARM64 debug APK packaging. Next priorities: finish repeated account-card UI and issuer-aware edit/delete selection; add robust UI/lifecycle tests; implement reviewed backup/restore and authentication/auto-lock; then execute install/launch tests on Android API 26 and representative newer versions. Keep runtime-validation caveats explicit until tests are actually run.

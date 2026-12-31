@@ -85,3 +85,8 @@ Status: cases below are not marked executed unless explicitly recorded. GitHub A
 
 - F02-E5: Verify TOTP remaining seconds at the start, middle, and final second of a period, including exact rollover boundaries and rejection of a zero period.
 - F06-H3: Verify the account summary updates the TOTP expiry indicator once per second while HOTP remains counter-based and has no time-expiry label.
+
+
+## Latest validation checkpoint — 2026-12-31 (M7.11)
+
+Replace the older run #141 reference above with the latest verified [Actions run #154](https://github.com/theviolet8/violet-auth/actions/runs/52980485089), commit `4d8723e1da831becfc3885e963708859ecd66d2c6686b7e61ac59147cf0588cf`. All three CI jobs passed: formatter, Rust host tests, Android ARM64 native build and Gradle debug packaging. AndroidTest APK packaging succeeded, but instrumentation tests were not executed. The app has not been verified on a physical device or emulator. The API 26 and newer test matrix remains planned, not completed evidence.

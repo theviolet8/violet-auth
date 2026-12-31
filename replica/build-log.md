@@ -16,3 +16,8 @@ Added the missing Gradle settings/root/app configuration, an emerald Android the
 ## 2026-12-31 — Vault design
 
 Recorded a proposed envelope, key roles, threat model, backup/recovery behavior, and integration test plan. Implementation is intentionally blocked on validating Android Keystore behavior and selecting a reviewed JNI bridge.
+
+
+## 2026-12-31 — M5 encrypted account-store prototype
+
+Added `src/store.rs` with a bounded binary codec for TOTP/HOTP account metadata and secret bytes, strict decoding limits, and atomic encrypted-file replacement. Store operations call the existing AEAD envelope; the caller remains responsible for obtaining a DEK from Android Keystore and supplying an app-private path. Tests were authored for account round-trip, secret redaction, malformed payload and trailing bytes. No Rust test or Android build result is confirmed: the current session could not reach GitHub from the local shell, and GitHub Actions has not reported a run for the latest push.

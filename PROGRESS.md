@@ -243,3 +243,14 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Workflow change commit: `30570aff720fc01343cf946a2bdb87d26d302e5b90d1c74bdb6f91ef608a7bf9`.
 - Verification: follow-up workflow for this commit has not yet been inspected. No claim that the formatter is clean or that the follow-up unit tests passed.
 - Next: use the next run's formatter output and test results to produce a real source formatting patch for the five Rust modules, then require both `cargo fmt --all -- --check` and `cargo test --lib` to pass before advancing app functionality.
+
+## 2026-12-31 — M6.3 CI runs #74–#77 audit and Android support scope clarification
+
+- Audited available GitHub Actions records for runs #74, #75, and #76, including job summaries and full host-test logs.
+- Run #74 (ID 52936659249): Android ARM64 job succeeded through Gradle `assembleDebug` and artifact upload. Rust host job failed at `cargo fmt --all -- --check`; unit tests were skipped.
+- Run #75 (ID 52936683001): same result as #74. Android ARM64 succeeded; Rust formatting gate failed; host unit tests were skipped.
+- Run #76 (ID 52938010020): Android ARM64 job succeeded. Rust formatting gate still failed, but the workflow change successfully allowed `cargo test --lib` to run anyway; full log confirms 18 passed, 0 failed. Overall run therefore remains failed because rustfmt is still red.
+- The available connector query returned no workflow run associated with the latest documentation-only commit `93508e2bff673a035e9867a3adc9bd01d2821e0d720d034012a5d385790f52bd`; therefore run #77 could not be independently located/verified in the current GitHub Actions data. Do not infer its status from run #76.
+- User clarified the Android requirement: Android 8 (API 26) is the minimum. The product should work normally on later Android versions, but the project does not need to chase the newest Android release/API target or maintain a dedicated Android 17 compatibility campaign. Prior notes treating API 37/Android 17 as a mandatory target are superseded.
+- Keep `minSdk=26`. Choose compile/target SDK pragmatically for stable toolchain and Play policy when distribution is planned; do not raise target SDK merely to match newest Android. Validate behavior on representative newer Android versions as practical, prioritizing real functionality and bug-free operation over chasing API numbers.
+- No new product feature or Android 17-specific work was started during this audit. Current blocker is still source formatting: the rustfmt diff touches `src/lib.rs`, `src/otp.rs`, `src/otpauth.rs`, `src/store.rs`, and `src/vault.rs`. The next code change must apply rustfmt's output to source and then require both formatting and all host tests to pass.

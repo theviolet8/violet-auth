@@ -214,7 +214,7 @@ mod android {
         }
     }
 
-    pub use AndroidKeyProvider as Provider;\n    pub use AndroidKeyProvider as AndroidProvider;
+    pub use AndroidKeyProvider as Provider;
 }
 
 #[cfg(target_os = "android")]

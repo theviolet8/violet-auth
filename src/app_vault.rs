@@ -1,7 +1,7 @@
 //! Application-level lifecycle for the Keystore-protected local vault.
 
 use crate::key_provider::DekKeyProvider;
-use crate::otp::{hotp, totp};
+use crate::otp::{hotp, totp, totp_remaining_seconds};
 use crate::otpauth::{OtpAccount, OtpKind, OtpUriError, parse_otpauth_uri};
 use crate::secure_store::{self, SecureStoreError};
 use std::path::{Path, PathBuf};
@@ -153,23 +153,32 @@ impl<P: DekKeyProvider> VaultSession<P> {
                     Some(issuer) => format!("{issuer} · {}", account.account_name),
                     None => account.account_name.clone(),
                 };
-                let code = match account.kind {
-                    OtpKind::Totp => totp(
-                        &account.secret,
-                        unix_time,
-                        account.period.unwrap_or(30),
-                        account.digits,
-                        account.algorithm,
+                let (code, expiry) = match account.kind {
+                    OtpKind::Totp => {
+                        let period = account.period.unwrap_or(30);
+                        let code = totp(
+                            &account.secret,
+                            unix_time,
+                            period,
+                            account.digits,
+                            account.algorithm,
+                        )
+                        .unwrap_or_else(|_| "------".to_owned());
+                        let remaining = totp_remaining_seconds(unix_time, period).unwrap_or(0);
+                        (code, format!(" · expires in {remaining}s"))
+                    }
+                    OtpKind::Hotp => (
+                        hotp(
+                            &account.secret,
+                            account.counter.unwrap_or(0),
+                            account.digits,
+                            account.algorithm,
+                        )
+                        .unwrap_or_else(|_| "------".to_owned()),
+                        String::new(),
                     ),
-                    OtpKind::Hotp => hotp(
-                        &account.secret,
-                        account.counter.unwrap_or(0),
-                        account.digits,
-                        account.algorithm,
-                    ),
-                }
-                .unwrap_or_else(|_| "------".to_owned());
-                format!("{label}\n{code}")
+                };
+                format!("{label}\\n{code}{expiry}")
             })
             .collect::<Vec<_>>()
             .join("\n\n")

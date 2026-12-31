@@ -2,7 +2,7 @@
 
 use crate::key_provider::DekKeyProvider;
 use crate::otp::{hotp, totp};
-use crate::otpauth::{parse_otpauth_uri, OtpAccount, OtpKind, OtpUriError};
+use crate::otpauth::{OtpAccount, OtpKind, OtpUriError, parse_otpauth_uri};
 use crate::secure_store::{self, SecureStoreError};
 use std::path::{Path, PathBuf};
 
@@ -43,7 +43,11 @@ impl<P: DekKeyProvider> VaultSession<P> {
             secure_store::create(&path, &[], &provider)?;
             Vec::new()
         };
-        Ok(Self { path, provider, accounts })
+        Ok(Self {
+            path,
+            provider,
+            accounts,
+        })
     }
 
     pub fn account_count(&self) -> usize {
@@ -115,17 +119,25 @@ mod tests {
     struct TestProvider([u8; 32]);
 
     impl DekKeyProvider for TestProvider {
-        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> { Ok(()) }
+        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Ok(())
+        }
         fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError> {
             Ok(dek.iter().zip(self.0).map(|(a, b)| a ^ b).collect())
         }
         fn unwrap_dek(&self, wrapped: &[u8]) -> Result<[u8; 32], KeyProviderError> {
-            if wrapped.len() != 32 { return Err(KeyProviderError::InvalidWrappedDek); }
+            if wrapped.len() != 32 {
+                return Err(KeyProviderError::InvalidWrappedDek);
+            }
             let mut dek = [0u8; 32];
-            for (i, byte) in wrapped.iter().enumerate() { dek[i] = byte ^ self.0[i]; }
+            for (i, byte) in wrapped.iter().enumerate() {
+                dek[i] = byte ^ self.0[i];
+            }
             Ok(dek)
         }
-        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> { Ok(()) }
+        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Ok(())
+        }
     }
 
     fn path() -> PathBuf {
@@ -143,7 +155,9 @@ mod tests {
         let provider = TestProvider([0xA7; 32]);
         let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
         assert_eq!(session.account_count(), 0);
-        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        session
+            .import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP")
+            .unwrap();
         assert_eq!(session.account_count(), 1);
         assert!(session.display_summary(59).contains("942870"));
         drop(session);
@@ -160,7 +174,10 @@ mod tests {
         let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
         let uri = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP";
         session.import_uri(uri).unwrap();
-        assert!(matches!(session.import_uri(uri), Err(AppVaultError::DuplicateAccount)));
+        assert!(matches!(
+            session.import_uri(uri),
+            Err(AppVaultError::DuplicateAccount)
+        ));
         assert!(session.import_uri("not-an-otp-uri").is_err());
         assert_eq!(session.account_count(), 1);
         let _ = fs::remove_file(path);

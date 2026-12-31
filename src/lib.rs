@@ -198,7 +198,10 @@ pub fn android_main(app: slint::android::AndroidApp) {
 
     let provider = AndroidKeyProvider;
     let session_result = AndroidKeyProvider::wait_until_initialized(Duration::from_secs(5))
-        .and_then(|()| AndroidKeyProvider::vault_path().map_err(|_| crate::key_provider::KeyProviderError::PlatformFailure));
+        .and_then(|()| {
+            AndroidKeyProvider::vault_path()
+                .map_err(|_| crate::key_provider::KeyProviderError::PlatformFailure)
+        });
     match session_result {
         Ok(path) => match VaultSession::open_or_create(path, provider) {
             Ok(session) => {
@@ -221,14 +224,18 @@ pub fn android_main(app: slint::android::AndroidApp) {
                                     .duration_since(UNIX_EPOCH)
                                     .map(|duration| duration.as_secs())
                                     .unwrap_or(0);
-                                ui.set_account_summary(session_for_import.borrow().display_summary(now).into());
+                                ui.set_account_summary(
+                                    session_for_import.borrow().display_summary(now).into(),
+                                );
                                 ui.set_vault_status("Account saved securely".into());
                                 ui.set_account_uri("".into());
                             }
                             Err(crate::app_vault::AppVaultError::DuplicateAccount) => {
                                 ui.set_vault_status("That account is already added".into());
                             }
-                            Err(_) => ui.set_vault_status("Could not import or save account".into()),
+                            Err(_) => {
+                                ui.set_vault_status("Could not import or save account".into())
+                            }
                         }
                     }
                 });

@@ -161,7 +161,7 @@ pub fn save_atomic(path: &Path, accounts: &[OtpAccount], dek: &[u8; 32]) -> Resu
 pub fn load(path: &Path, dek: &[u8; 32]) -> Result<Vec<OtpAccount>, StoreError> {
     let metadata = fs::metadata(path)?;
     if metadata.len() > MAX_FILE { return Err(StoreError::LimitExceeded); }
-    let mut file = OpenOptions::new().read(true).open(path)?;
+    let file = OpenOptions::new().read(true).open(path)?;
     let mut envelope = Vec::with_capacity(metadata.len() as usize);
     file.take(MAX_FILE + 1).read_to_end(&mut envelope)?;
     if envelope.len() as u64 > MAX_FILE { return Err(StoreError::LimitExceeded); }

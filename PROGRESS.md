@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M2 — OTP core implementation
-- Status: HOTP/TOTP implementation and RFC test vectors committed; execution pending CI
+- Milestone: M2 — OTP core and otpauth URI parser
+- Status: implementation and RFC/parser tests committed; execution pending CI
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Android scaffold and build workflow are committed; no successful APK build is confirmed.
@@ -30,15 +30,18 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [x] HOTP RFC 4226 core using HMAC-SHA-1/SHA-256/SHA-512.
 - [x] TOTP RFC 6238 core using HMAC-SHA-1/SHA-256/SHA-512.
 - [x] RFC 4226 and RFC 6238 known-answer tests authored.
-- [x] CI workflow updated to run Rust unit tests before Android packaging.
+- [x] Strict core otpauth:// TOTP/HOTP URI parser with Base32 decoding.
+- [x] Parser checks duplicate/unknown parameters, issuer consistency, digits, algorithm, period and HOTP counter.
+- [x] OtpAccount Debug output redacts secret bytes.
+- [x] CI workflow runs cargo test --lib before Android packaging.
 
 ## Pending validation and implementation
 
 - [ ] GitHub Actions build and unit-test run (no run visible for the latest commits).
 - [ ] Android 16 (API 36) and Android 17 (API 37) emulator/device smoke tests.
-- [ ] Strict otpauth:// URI parser and Base32 decoding.
-- [ ] Parser tests for invalid/missing/duplicate query fields, encoding and algorithm aliases.
-- [ ] Vault cryptographic design, Android Keystore integration and biometric unlock.
+- [ ] Additional parser compatibility tests against real-world vendor URI samples.
+- [ ] Secret zeroization/lifetime review and secure vault design.
+- [ ] Android Keystore integration and biometric unlock.
 - [ ] Account persistence, QR scanning and user-facing TOTP countdown.
 
 ## Toolchain baseline
@@ -57,7 +60,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 |---|---|---|
 | M0 | Repo docs, research, recon, architecture, security model | Complete |
 | M1 | Rust + Slint Android scaffold and CI build spike | Scaffold committed; build pending |
-| M2 | HOTP/TOTP core and otpauth URI parser | OTP core committed; URI parser pending |
+| M2 | HOTP/TOTP core and otpauth URI parser | Implemented; test execution pending |
 | M3 | Vault threat model, cryptographic prototype and review | Pending |
 | M4 | Add account → encrypted persistence → live TOTP → copy | Pending |
 | M5 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
@@ -71,17 +74,17 @@ Never claim production readiness without independent review. Do not invent crypt
 ## Current limitations
 
 - Tests are committed but have not run locally (Rust/Cargo unavailable in this environment).
-- GitHub Actions workflow is committed, but no run is visible for the latest commits; build and test status are unknown.
+- GitHub Actions workflow is active, but no run is visible for the latest commits; build and test status are unknown.
 - Android 17 API 37 is documented, but the initial stable build lane targets API 36. Runtime compatibility must be verified on API 37.
-- OTP core is not yet connected to the UI or a persistence layer.
-- URI parsing, Base32, QR, encrypted vault and biometric authentication are not implemented.
+- OTP and URI parser are not yet connected to the UI or a persistence layer.
+- Secret zeroization, encrypted vault, QR and biometric authentication are not implemented.
 
 ## Next actions
 
-1. Enable/verify GitHub Actions and trigger the committed Android workflow; fix errors from real logs.
-2. Execute the RFC unit tests and confirm every vector passes.
-3. Implement strict otpauth:// URI parsing plus Base32 support and test it independently.
-4. Design and review the encrypted vault and Android Keystore key lifecycle before persisting secrets.
+1. Confirm GitHub Actions is enabled for the repository and trigger the committed Android workflow; fix errors from real logs.
+2. Execute the RFC and URI parser unit tests and confirm every vector/case passes.
+3. Review secret lifetime/zeroization and define the vault threat model, KDF, AEAD, nonce and key lifecycle.
+4. Only after security design review, connect account creation and storage to the UI.
 
 ## Handoff reading order
 

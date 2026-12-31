@@ -298,3 +298,17 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Corrected the workflow YAML in commit `2532345ce38f951fd9bf766ea8fd69b43f4a8083faabe52ecac0fb1f847fdcf7`. Follow-up Actions run #92 (ID `52955850257`) was observed entering the formatter job; Android build/test compilation is not yet verified.
 - Refined the unsupported-version instrumentation case to use a structurally valid envelope header with an unsupported version, rather than failing earlier on an invalid magic value. Test update commit: `c4ce4c8a60d07a7b315cd0c0e1810762aad456220b3f59cee1b5345b3fd6b9fe`.
 - Next: inspect the corrected workflow run and the subsequent run for the test refinement; resolve any actual Gradle/Java compile errors before claiming M7.1 CI validation.
+
+
+## 2026-12-31 — M7.2 Rust/Java JNI provider bridge authored
+
+- Added the platform-neutral `DekKeyProvider` trait and coarse error model in `src/key_provider.rs`, plus host contract tests using a deliberately test-only fake provider. The fake XOR transform is not used for production encryption.
+- Added Android-only `AndroidKeyProvider`: captures the JavaVM from the custom NativeActivity initialization callback, attaches Rust threads as needed, and calls the Java Keystore adapter's static create/wrap/unwrap/delete methods. Rust validates the unwrapped key is exactly 32 bytes and zeroizes its temporary vector after copying.
+- Added Java bridge entry points in `VaultKeyStore.java`; the bridge clears the Java DEK input array after wrapping and clears the Java unwrapped-DEK return array after Rust conversion.
+- Added `VioletAuthActivity` subclass of Android NativeActivity, initializes the JNI bridge after `super.onCreate`, and changed the manifest activity name while preserving the Slint native library metadata.
+- Added `jni = 0.21` to Cargo dependencies and exposed `key_provider` from the Rust crate.
+- Updated `docs/android-keystore-bridge.md` to document the current JNI boundary, envelope format, zeroization limits and outstanding integration work.
+- Commits: Cargo JNI dependency `ae4c5f7d...`; core module declaration `77056cad...`; provider implementation `2942306b...`; Java static bridge `b0f82a0b...`; NativeActivity `c6bf861c...`; manifest activity `95637ff1...`; JNI array clearing `531508ef...`; warning cleanup `2ed7a45c...`; JNI handle correction `ca6891ff...`; security docs `db504056...`.
+- CI run #96 failed at the formatter step because the module declaration commit was pushed just before the new module file existed (commit sequencing race); its log explicitly says `src/key_provider.rs` did not exist at that commit. Later commits include the module file. Runs #97–#104 were observed queued/in progress at the time of this update; no Android cross-compile or APK success is claimed yet.
+- Current limitations: Rust store save/load still accept a caller-supplied DEK; the wrapped-DEK envelope is not yet persisted with the vault, and no device/emulator instrumentation test has executed. The Android Keystore bridge is implemented as an adapter, not yet the full vault lifecycle.
+- Next: inspect the latest CI run's Android cross-compilation and Gradle output; fix any compiler issues; then add the wrapped-DEK persistence/lifecycle layer and device validation. Keep minSdk 26.

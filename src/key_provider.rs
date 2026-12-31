@@ -1,0 +1,214 @@
+//! Platform boundary for protecting the vault data-encryption key (DEK).
+//!
+//! The Rust vault owns content encryption. Platform providers own wrapping
+//! and unwrapping the 32-byte DEK. The raw DEK must be zeroized by callers.
+
+use core::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyProviderError {
+    NotInitialized,
+    InvalidDek,
+    InvalidWrappedDek,
+    PlatformFailure,
+}
+
+impl fmt::Display for KeyProviderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotInitialized => "platform key provider is not initialized",
+            Self::InvalidDek => "invalid data-encryption key",
+            Self::InvalidWrappedDek => "invalid wrapped data-encryption key",
+            Self::PlatformFailure => "platform key operation failed",
+        })
+    }
+}
+
+impl std::error::Error for KeyProviderError {}
+
+/// Platform implementation that protects a vault DEK at rest.
+pub trait DekKeyProvider {
+    fn create_wrapping_key(&self) -> Result<(), KeyProviderError>;
+    fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError>;
+    fn unwrap_dek(&self, envelope: &[u8]) -> Result<[u8; 32], KeyProviderError>;
+    fn delete_wrapping_key(&self) -> Result<(), KeyProviderError>;
+}
+
+#[cfg(target_os = "android")]
+mod android {
+    use super::{DekKeyProvider, KeyProviderError};
+    use jni::{
+        JNIEnv, JavaVM,
+        objects::{JByteArray, JClass, JObject, JValue},
+        sys::{jclass, JNIEnv as RawJNIEnv},
+    };
+    use std::sync::OnceLock;
+    use zeroize::Zeroize;
+
+    static ANDROID_VM: OnceLock<JavaVM> = OnceLock::new();
+
+    /// Called by VioletAuthActivity after NativeActivity has loaded the Rust library.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_app_violet_auth_VioletAuthActivity_nativeInitialize(
+        raw_env: *mut RawJNIEnv,
+        _class: jclass,
+    ) {
+        let Ok(mut env) = (unsafe { JNIEnv::from_raw(raw_env) }) else {
+            return;
+        };
+        if let Ok(vm) = env.get_java_vm() {
+            let _ = ANDROID_VM.set(vm);
+        }
+    }
+
+    pub struct AndroidKeyProvider;
+
+    impl AndroidKeyProvider {
+        fn with_env<T>(
+            operation: impl FnOnce(&mut JNIEnv<'_>) -> Result<T, KeyProviderError>,
+        ) -> Result<T, KeyProviderError> {
+            let vm = ANDROID_VM.get().ok_or(KeyProviderError::NotInitialized)?;
+            let mut env = vm
+                .attach_current_thread()
+                .map_err(|_| KeyProviderError::PlatformFailure)?;
+            operation(&mut env)
+        }
+
+        fn call_void(
+            env: &mut JNIEnv<'_>,
+            method: &str,
+        ) -> Result<(), KeyProviderError> {
+            let class = env
+                .find_class("app/violet/auth/crypto/VaultKeyStore")
+                .map_err(|_| {
+                    let _ = env.exception_clear();
+                    KeyProviderError::PlatformFailure
+                })?;
+            env.call_static_method(class, method, "()V", &[])
+                .map_err(|_| {
+                    let _ = env.exception_clear();
+                    KeyProviderError::PlatformFailure
+                })?;
+            Ok(())
+        }
+
+        fn call_bytes(
+            env: &mut JNIEnv<'_>,
+            method: &str,
+            input: &[u8],
+        ) -> Result<Vec<u8>, KeyProviderError> {
+            let class = env
+                .find_class("app/violet/auth/crypto/VaultKeyStore")
+                .map_err(|_| {
+                    let _ = env.exception_clear();
+                    KeyProviderError::PlatformFailure
+                })?;
+            let input_array = env
+                .byte_array_from_slice(input)
+                .map_err(|_| KeyProviderError::PlatformFailure)?;
+            let result = env
+                .call_static_method(
+                    class,
+                    method,
+                    "([B)[B",
+                    &[JValue::Object(&input_array)],
+                )
+                .map_err(|_| {
+                    let _ = env.exception_clear();
+                    KeyProviderError::PlatformFailure
+                })?
+                .l()
+                .map_err(|_| KeyProviderError::PlatformFailure)?;
+            if result.is_null() {
+                return Err(KeyProviderError::PlatformFailure);
+            }
+            let output = JByteArray::from(result);
+            env.convert_byte_array(output)
+                .map_err(|_| KeyProviderError::PlatformFailure)
+        }
+    }
+
+    impl DekKeyProvider for AndroidKeyProvider {
+        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Self::with_env(|env| Self::call_void(env, "bridgeCreateWrappingKey"))
+        }
+
+        fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError> {
+            Self::with_env(|env| Self::call_bytes(env, "bridgeWrapDek", dek))
+        }
+
+        fn unwrap_dek(&self, envelope: &[u8]) -> Result<[u8; 32], KeyProviderError> {
+            let mut bytes =
+                Self::with_env(|env| Self::call_bytes(env, "bridgeUnwrapDek", envelope))?;
+            if bytes.len() != 32 {
+                bytes.zeroize();
+                return Err(KeyProviderError::InvalidDek);
+            }
+            let mut dek = [0u8; 32];
+            dek.copy_from_slice(&bytes);
+            bytes.zeroize();
+            Ok(dek)
+        }
+
+        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Self::with_env(|env| Self::call_void(env, "bridgeDeleteWrappingKey"))
+        }
+    }
+
+    pub use AndroidKeyProvider as Provider;
+}
+
+#[cfg(target_os = "android")]
+pub use android::Provider as AndroidKeyProvider;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct FakeProvider {
+        key: [u8; 32],
+    }
+
+    impl DekKeyProvider for FakeProvider {
+        fn create_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Ok(())
+        }
+
+        fn wrap_dek(&self, dek: &[u8; 32]) -> Result<Vec<u8>, KeyProviderError> {
+            Ok(dek.iter().zip(self.key).map(|(a, b)| a ^ b).collect())
+        }
+
+        fn unwrap_dek(&self, envelope: &[u8]) -> Result<[u8; 32], KeyProviderError> {
+            if envelope.len() != 32 {
+                return Err(KeyProviderError::InvalidWrappedDek);
+            }
+            let mut dek = [0u8; 32];
+            for (index, byte) in envelope.iter().enumerate() {
+                dek[index] = byte ^ self.key[index];
+            }
+            Ok(dek)
+        }
+
+        fn delete_wrapping_key(&self) -> Result<(), KeyProviderError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn provider_contract_round_trips_a_dek() {
+        let provider = FakeProvider { key: [0xA5; 32] };
+        let original = [0x37; 32];
+        let wrapped = provider.wrap_dek(&original).unwrap();
+        assert_ne!(wrapped, original);
+        assert_eq!(provider.unwrap_dek(&wrapped).unwrap(), original);
+    }
+
+    #[test]
+    fn provider_contract_rejects_wrong_envelope_length() {
+        let provider = FakeProvider { key: [0xA5; 32] };
+        assert_eq!(
+            provider.unwrap_dek(&[0u8; 31]),
+            Err(KeyProviderError::InvalidWrappedDek)
+        );
+    }
+}

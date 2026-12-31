@@ -122,8 +122,8 @@ jobs:
           gradle-version: "9.6.0"
       - name: Assemble debug APK
         working-directory: android
-        run: gradle assembleDebug
-      - name: Upload debug APK
+        run: gradle assembleDebug assembleAndroidTest
+      - name: Upload Android instrumentation test APK\n        uses: actions/upload-artifact@v4\n        with:\n          name: violet-auth-androidTest-arm64\n          path: android/app/build/outputs/apk/androidTest/debug/*.apk\n          if-no-files-found: error\n      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: violet-auth-debug-arm64

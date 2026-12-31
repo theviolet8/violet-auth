@@ -64,3 +64,8 @@ Cloud sync, accounts/login, server-side OTP, push auth, password-manager feature
 ## Risks
 
 Highest risks: key lifecycle and Android Keystore integration; robust QR/URI parsing; Android lifecycle and clock changes; backup/restore; UI toolkit compatibility and release signing.
+
+
+## Delivery status — M7.11
+
+The current implementation covers manual `otpauth://` import, encrypted local persistence prototype, TOTP/HOTP generation, countdown, copy, search, deletion, HOTP advancement, and foundational account-card/rename APIs. The complete screen inventory above remains the product target, not a claim of completion. QR scanner, onboarding/unlock, settings, backup/restore, account-detail editing UI, and complete account-card list UI remain to be implemented.

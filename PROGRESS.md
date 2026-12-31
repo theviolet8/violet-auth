@@ -290,3 +290,11 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Commits: adapter `f3a580213ddfbc6fb912459b2497f33c13c37aa6b2803c2f1076317712174e0f`; instrumentation tests `d1b13bc2ffa50cd9bf8abfe59467ab6983f6f77bdc9c2b9482473d32cca01474`; Gradle config `fb50097922d9d24c2d74a09fb6599c75fd53c3438ddb59c0c4e0b70968999947` and `fbb2fba2a697645b7a1a21b6389f8867cd8fd9667438e11972654420e919a1b3`; docs `87beed468e66262405c9bd147e706ef7548d47d30f4a666bacb919f9ff77fab7`; workflow `275752ad01bcd25defe8af9b3e1aff69263019909eb2c160b92da4d04eae290f`.
 - Validation status: awaiting Actions run for the workflow change. No claim yet that Java compiles, instrumentation tests execute, or Keystore works on Android 8/newer devices.
 - Next: inspect the new Actions run and fix compile issues from logs. After CI is green, implement a narrow JNI bridge and Rust key-provider abstraction; only then connect DEK lifecycle to encrypted vault persistence.
+
+
+## 2026-12-31 — M7.1 CI workflow correction and test refinement
+
+- The first workflow edit for the Android instrumentation artifact contained literal escaped newline characters in the YAML. Actions runs #90 and #91 therefore failed before creating jobs; these were workflow-definition failures, not Java compilation or test failures.
+- Corrected the workflow YAML in commit `2532345ce38f951fd9bf766ea8fd69b43f4a8083faabe52ecac0fb1f847fdcf7`. Follow-up Actions run #92 (ID `52955850257`) was observed entering the formatter job; Android build/test compilation is not yet verified.
+- Refined the unsupported-version instrumentation case to use a structurally valid envelope header with an unsupported version, rather than failing earlier on an invalid magic value. Test update commit: `c4ce4c8a60d07a7b315cd0c0e1810762aad456220b3f59cee1b5345b3fd6b9fe`.
+- Next: inspect the corrected workflow run and the subsequent run for the test refinement; resolve any actual Gradle/Java compile errors before claiming M7.1 CI validation.

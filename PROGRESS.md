@@ -399,3 +399,13 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - UI limitation: the current screen still renders a single multiline summary and does not yet expose search input, per-account cards, or a delete confirmation flow. Those are the next UI integration step; account removal is currently a tested vault-session API, not a user-accessible control.
 - M7.8 validation was confirmed separately: run #146 (ID 52974160578, commit 2f26e549...) completed successfully across all three jobs after the newline correction.
 - No Android emulator or physical-device runtime testing has been performed. Minimum Android target remains API 26 (Android 8); compatibility still requires real device/emulator coverage.
+
+
+## 2026-12-31 — M7.10 Android account-management UI integration
+
+- Double-checked the three red workflow runs (#147, #148, #149). All three had the same root cause in the new removal test: `reopened` was immutable while the test called the mutating `remove_account` method. Formatter and Android build jobs passed; the Rust host-test job failed with E0596. This was one underlying source defect repeated across three commits, not three independent Android/build failures.
+- Fixed the test binding to `let mut reopened`. Follow-up run #150 (commit 851cdb6a...) passed all three jobs: formatter, Rust host tests, Android ARM64 build/Gradle APK and AndroidTest APK packaging.
+- Wired local case-insensitive search into the Android screen and refresh loop. The displayed account list now respects the active search query while TOTP values and expiry continue refreshing.
+- Added a two-step delete confirmation UI. The selected account name is passed to the safe unique-name removal API; ambiguous names are rejected rather than deleting an arbitrary account. Successful removal refreshes the encrypted-vault summary and clears the selection field.
+- UI integration commit: 7e5cd8d6...; refresh-query cleanup commit: c7efdfdc.... CI for these M7.10 commits must be checked before calling this milestone green.
+- Limitation: the account display remains a multiline summary rather than independent visual account cards; issuer selection for duplicate account names and edit-account flow are not yet exposed. No Android emulator or physical-device runtime test has been performed. Minimum supported Android remains API 26.

@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M5.2 — Android Keystore bridge contract and CI checkout investigation
-- Status: added a detailed Android Keystore bridge contract covering AES-GCM wrapping of the random DEK, AAD, key-loss behavior, API 26/36/37 test matrix and fail-closed rules. CI checkout workaround is committed, but no follow-up workflow run has been confirmed.
+- Milestone: M5.3 — Independent Rust host-test job and QA plan
+- Status: added a dedicated Rust host-test job separate from Android packaging and authored a structured QA plan (F01–F06). No CI run has appeared for the latest commits, so tests remain unexecuted; Android Keystore implementation remains pending.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -57,8 +57,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Pending validation and implementation
 
-- [ ] Re-run GitHub Actions after explicit `ref: main` checkout fix; prior run 52930487593 failed before checkout completed (`fatal: couldn't find remote ref <event SHA>`), so no Rust tests or Android build ran.
-- [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
+- [ ] Re-run GitHub Actions after explicit `ref: main` checkout fix and independent host-test job; no workflow run is yet associated with the latest commit.
+- [ ] Execute the new cases in replica/test-plan.md; current status is authored, not executed.\n- [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge according to docs/android-keystore-bridge.md and test on API 26, 36 and 37.
 - [ ] Verify atomic file behavior and permissions on Android app-private storage; host tests are authored but not yet executed.
@@ -89,7 +89,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 | M3 | Android packaging and vault threat model | Design/config committed; build pending |
 | M4 | Android 8–17 policy and Rust AEAD vault prototype | Implemented; CI validation pending |
 | M5 | Bounded account serialization and encrypted file-store prototype | Authored; CI validation pending |
-| M5 | Android Keystore bridge and encrypted persistence | Pending |
+| M5 | Android Keystore bridge and encrypted persistence | Pending |\n| M5.3 | Independent Rust host-test CI job and QA plan | Committed; CI run pending |
 | M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
 | M7 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
 | M8 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |
@@ -150,3 +150,13 @@ Added unit tests in `src/store.rs` for encrypted file save/load round-trip, wron
 ## 2026-12-31 — M5.2 Android Keystore bridge contract
 
 Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore AES-GCM adapter and narrow JNI boundary to wrap the random vault DEK, versioned envelope/AAD requirements, API 26/36/37 verification, StrongBox optional fallback, fail-closed key-loss behavior, and instrumentation/security tests. This is a design contract only; no Keystore/JNI implementation or device test is claimed. The workflow's explicit `ref: main` fix is present, but no subsequent workflow run is visible yet, so CI remains blocked/unverified.
+
+
+## 2026-12-31 — M5.3 independent test lane and QA plan
+
+- Updated .github/workflows/android.yml with a dedicated rust-host-tests job (stable Rust + cargo test --lib), independent of Android SDK/NDK and Gradle packaging. Removed the duplicate test invocation from the Android packaging job so host tests have their own result.
+- Added replica/test-plan.md with explicit happy-path, edge, negative and security cases for URI parsing, OTP generation, payload codec, encrypted persistence, future Keystore integration and Android compatibility.
+- Static repository review confirms Android Gradle project is under android/; no Gradle wrapper files were found at the expected wrapper path. Workflow currently installs Gradle directly.
+- Verification: fetched latest GitHub Actions runs for commit a81b3cb05d88b1e43d2a61b18332f13b8a16eb1d60ab696e3702d276cb094385 (push); returned zero runs. No tests were executed by this session and no APK is available.
+- Commits: 9bbda84b9964016600e032927fa9669234c64c5d422b6139fb79ed0cdff59ba5 (CI split); a81b3cb05d88b1e43d2a61b18332f13b8a16eb1d60ab696e3702d276cb094385 (QA plan).
+- Next: resolve why GitHub Actions is not creating runs for pushes; then execute host tests. After that implement the Android Keystore adapter/JNI bridge and instrument it on API 26/36/37.

@@ -105,7 +105,7 @@ impl<P: DekKeyProvider> VaultSession<P> {
                 account.algorithm,
             ),
         }
-        .map_err(|_| AppVaultError::Storage(SecureStoreError::InvalidData))
+        .map_err(|_| AppVaultError::Storage(SecureStoreError::InvalidContainer))
     }
 
     /// Advances and persists a uniquely named HOTP account.

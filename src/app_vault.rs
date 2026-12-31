@@ -409,7 +409,7 @@ mod tests {
         assert_eq!(session.account_count(), 1);
         drop(session);
 
-        let reopened = VaultSession::open_or_create(&path, provider).unwrap();
+        let mut reopened = VaultSession::open_or_create(&path, provider).unwrap();
         let summary = reopened.display_summary(59);
         assert!(summary.contains("Other · alice"));
         assert!(!summary.contains("Example · alice"));

@@ -5,7 +5,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 ## Current checkpoint
 
 - Milestone: M5 — bounded account serialization and encrypted local-file persistence prototype
-- Status: API 26–37 compatibility configuration committed; AEAD envelope plus bounded account codec and atomic encrypted-file persistence authored; CI execution pending
+- Status: API 26–37 compatibility configuration committed; AEAD envelope plus bounded account codec and atomic encrypted-file persistence authored; first CI run failed at checkout because the event commit SHA was not fetchable from origin; workflow now explicitly checks out main for a clean branch-based validation attempt
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -57,7 +57,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Pending validation and implementation
 
-- [ ] GitHub Actions Rust tests and Android APK build must execute successfully.
+- [ ] Re-run GitHub Actions after explicit `ref: main` checkout fix; prior run 52930487593 failed before checkout completed (`fatal: couldn't find remote ref <event SHA>`), so no Rust tests or Android build ran.
 - [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge and test on API 26, 36 and 37.
@@ -111,7 +111,7 @@ Never claim production readiness without independent review. Use maintained, vet
 
 ## Next actions
 
-1. Confirm GitHub Actions runs after the API 37 change and fix errors using actual logs.
+1. Confirm GitHub Actions can fetch `main` with explicit checkout ref; investigate repository ref/event SHA mismatch if checkout still fails.
 2. Confirm cargo test --lib passes, including vault tests.
 3. Add and test Android Keystore AES-GCM wrap/unwrap bridge, keeping the DEK out of persistent plaintext storage.
 4. Verify atomic encrypted file persistence on Android app-private storage.
@@ -135,3 +135,8 @@ Never claim production readiness without independent review. Use maintained, vet
 14. docs/handoff.md
 
 At every checkpoint, record completed work, files changed, commands and test results, blockers, commit SHA, and the exact next action.
+
+
+## 2026-12-31 — CI checkout diagnosis and correction
+
+Inspected workflow run 52930487593 (run 47). The job failed in `actions/checkout` before any Rust/Android steps: `fatal: couldn't find remote ref 742603b38196c5df4434eaa12656fa17ac72873e00564e5dde9f97f38e84c072`. Updated `.github/workflows/android.yml` to explicitly checkout `main`, so validation targets the branch ref rather than the event SHA. This is a diagnostic workaround; if `main` itself cannot be fetched, repository branch/ref configuration must be repaired. No test or APK success is claimed.

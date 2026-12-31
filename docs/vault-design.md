@@ -111,3 +111,8 @@ Out of scope for the initial MVP:
 - Verify logs and crash output contain no seed, DEK, or passphrase material.
 
 No production vault encryption is implemented by this document alone.
+
+
+## Implementation status — M7.11
+
+The design has progressed into a working prototype: XChaCha20-Poly1305 payload encryption, Android Keystore AES-GCM DEK wrapping, JNI key-provider integration, bounded encrypted-container persistence, and Rust create/load/save lifecycle operations are present. The implementation is covered by host tests and compiled in Actions run #154. This does not mean the design is production-approved: backup/restore, authentication/auto-lock, migration/recovery hardening, device tests, and independent cryptographic review are still required.

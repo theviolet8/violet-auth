@@ -89,3 +89,8 @@ Successful CI build or test-APK compilation is not proof of runtime Keystore beh
 - On startup, the app opens an existing vault or creates an empty one only when the file is absent. An existing corrupt vault, missing Keystore key, or unwrap failure is surfaced as unavailable and is never reset automatically.
 - Manual `otpauth://` import is connected to the session; account changes are persisted before the UI reports success. Duplicate issuer/account labels are rejected.
 - This is initial integration, not device validation. Android Keystore, JNI startup ordering, and UI behavior still require Android 8/API 26 and newer runtime tests. The host fake provider is test-only.
+
+
+## Updated integration status — M7.11
+
+The Java AndroidKeyStore AES-GCM wrapper is bridged to Rust through JNI. `VioletAuthActivity` initializes the bridge; Java-originated initialization resolves and retains the class reference for worker-thread calls. Rust exposes a key-provider abstraction and Android implementation. The secure vault lifecycle uses the wrapped-DEK envelope with the encrypted account payload. This integration compiled in Actions run #154, but no device/emulator runtime test is recorded. Transient Java/Rust memory copies cannot all be guaranteed erased; zeroization is best-effort.

@@ -10,10 +10,13 @@ description = "Offline-first Android authenticator"
 crate-type = ["cdylib"]
 
 [dependencies]
+chacha20poly1305 = "0.10"
 data-encoding = "2.9"
+getrandom = "0.3"
 hmac = "0.12"
 percent-encoding = "2.3"
 url = "2.5"
+zeroize = "1.8"
 sha1 = "0.10"
 sha2 = "0.10"
 slint = { version = "1.19.0", default-features = false, features = ["backend-android-activity-06", "renderer-skia"] }

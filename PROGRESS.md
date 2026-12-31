@@ -254,3 +254,13 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - User clarified the Android requirement: Android 8 (API 26) is the minimum. The product should work normally on later Android versions, but the project does not need to chase the newest Android release/API target or maintain a dedicated Android 17 compatibility campaign. Prior notes treating API 37/Android 17 as a mandatory target are superseded.
 - Keep `minSdk=26`. Choose compile/target SDK pragmatically for stable toolchain and Play policy when distribution is planned; do not raise target SDK merely to match newest Android. Validate behavior on representative newer Android versions as practical, prioritizing real functionality and bug-free operation over chasing API numbers.
 - No new product feature or Android 17-specific work was started during this audit. Current blocker is still source formatting: the rustfmt diff touches `src/lib.rs`, `src/otp.rs`, `src/otpauth.rs`, `src/store.rs`, and `src/vault.rs`. The next code change must apply rustfmt's output to source and then require both formatting and all host tests to pass.
+
+
+## 2026-12-31 — M6.4 automated rustfmt correction pipeline
+
+- Inspected the latest failed host-job log (run #78). The failure remained `cargo fmt --all -- --check`; Android ARM64 packaging succeeded and the host test log showed 18 passed, 0 failed.
+- The formatter diff affected `src/lib.rs`, `src/otp.rs`, `src/otpauth.rs`, `src/store.rs`, and `src/vault.rs`. Rather than weakening or removing the formatting gate, updated `.github/workflows/android.yml` to run `cargo fmt --all` in a dedicated first job on pushes/manual runs, commit only actual Rust source formatting changes, and pass that exact formatted commit to both independent validation jobs. Pull requests remain check-only and do not receive automated commits.
+- Both validation jobs now check out the formatter job's exact commit. The Rust lane runs `cargo fmt --all -- --check` and `cargo test --lib`; Android ARM64 continues its existing build and debug APK packaging.
+- Workflow change committed as `532b64c005618a8b90f9845043f74044e63946df47efe48d3fcecfde1bf63787`.
+- Verification is pending: this commit has just been pushed. Do not mark formatting, tests, or Android build as green until the new workflow run completes. The formatter job requires repository Actions token permission to write contents; if that permission is unavailable, its logs will identify the blocker.
+- Android support scope remains minSdk 26 (Android 8); no Android 17/API 37 targeting work is required.

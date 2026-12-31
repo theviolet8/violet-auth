@@ -15,10 +15,13 @@ slint::slint! {
         background: rgb(5, 47, 37);
 
         in-out property<bool> splash-visible: true;
-        in-out property<string> account-uri: "";\n        in-out property<string> account-name: "";
+        in-out property<string> account-uri: "";
+        in-out property<string> account-name: "";
         in-out property<string> account-summary: "Preparing secure vault…";
         in-out property<string> vault-status: "Opening local vault…";
-        callback add-account-requested(string);\n        callback copy-code-requested(string);\n        callback advance-hotp-requested(string);
+        callback add-account-requested(string);
+        callback copy-code-requested(string);
+        callback advance-hotp-requested(string);
         private property<bool> pulse: false;
 
         Timer {

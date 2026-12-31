@@ -115,20 +115,25 @@ mod android {
                 return Err(KeyProviderError::PlatformFailure);
             }
             let output = JByteArray::from(result);
-            let bytes = env
-                .convert_byte_array(&output)
-                .map_err(|_| KeyProviderError::PlatformFailure)?;
+            let converted = env.convert_byte_array(&output);
             if method == "bridgeUnwrapDek" {
+                if converted.is_err() {
+                    let _ = env.exception_clear();
+                }
                 if let Ok(clear_class) = env.find_class("app/violet/auth/crypto/VaultKeyStore") {
-                    let _ = env.call_static_method(
+                    if env.call_static_method(
                         clear_class,
                         "bridgeClearBytes",
                         "([B)V",
                         &[JValue::Object(&output)],
-                    );
+                    ).is_err() {
+                        let _ = env.exception_clear();
+                    }
+                } else {
+                    let _ = env.exception_clear();
                 }
             }
-            Ok(bytes)
+            converted.map_err(|_| KeyProviderError::PlatformFailure)
         }
     }
 

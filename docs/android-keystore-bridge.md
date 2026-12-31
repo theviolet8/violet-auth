@@ -1,50 +1,65 @@
-# Android Keystore bridge contract
+# Android Keystore DEK wrapper
 
-Status: design contract only; no JNI/Kotlin implementation or device validation is claimed.
+Status: **M7.1 adapter implemented; JNI/Rust integration and device execution remain pending.**
 
-## Goal
+## Goal and trust boundary
 
-Protect a random 256-bit data-encryption key (DEK) used by the Rust XChaCha20-Poly1305 vault. Android Keystore protects the DEK at rest; the vault file contains only ciphertext and a wrapped DEK envelope. The DEK must never be persisted as plaintext.
+Violet Auth encrypts vault contents in Rust with XChaCha20-Poly1305 and a random 256-bit data-encryption key (DEK). This Android adapter protects that DEK at rest using a non-exportable AES key stored by Android Keystore. The vault file must store only the encrypted vault and the wrapped-DEK envelope, never a plaintext DEK.
 
-## Proposed Android boundary
+The Android adapter is implemented in Java because the current app module has no Kotlin plugin or Kotlin source set. It uses platform APIs directly and introduces no network or cloud dependency.
 
-Implement the platform adapter in Kotlin first, using AndroidX Security only if its current maintenance and API 26 behavior are verified. Prefer direct Android Keystore APIs where possible.
+## Implemented adapter
 
-Minimal interface exposed to Rust through a narrow JNI bridge:
+Source: `android/app/src/main/java/app/violet/auth/crypto/VaultKeyStore.java`
 
-- `createOrGetWrappingKey(alias)`: create an AES key in AndroidKeyStore if absent; never export key material.
-- `wrapDek(alias, dekBytes, aad)`: AES/GCM/NoPadding, fresh 96-bit IV, return versioned {iv, ciphertext+tag}.
-- `unwrapDek(alias, wrapped, aad)`: authenticate and return DEK bytes only for the duration required by Rust.
-- `deleteWrappingKey(alias)`: explicit vault reset only, after user confirmation.
+- `createWrappingKey()`: creates an AES-256 key in AndroidKeyStore for a new vault. It is idempotent for a valid existing key. It must not be used to recover a missing key for an existing vault.
+- `wrapDek(dek)`: requires an existing key and exactly 32 bytes; encrypts with AES/GCM/NoPadding using a fresh provider-generated 96-bit IV and a 128-bit tag.
+- `unwrapDek(envelope)`: validates the versioned envelope before crypto, requires the existing key, authenticates AAD and returns exactly 32 DEK bytes.
+- `deleteWrappingKey()`: deletes the key; call only after explicit vault-reset confirmation.
 
-Use AES-256-GCM only when the device/provider reports support. On API 26, verify key size, GCM parameters, tag behavior and StrongBox availability; StrongBox is optional and must have a software-backed Keystore fallback. Do not require biometrics for initial vault access.
+The key is generated with `KeyGenParameterSpec`, AES-256, GCM, no padding, and randomized encryption required. No biometric requirement or StrongBox requirement is imposed in this first slice, preserving API 26 compatibility. The adapter never exports the AES wrapping key.
 
-## AAD and envelope
+## Wrapped-DEK envelope
 
-AAD must bind the wrapped key to a stable app identifier, vault format version, and key purpose. Do not bind to mutable account labels. The wrapped-key record must include a format version and IV; reject unknown versions, malformed lengths, empty tags, and oversized records before invoking crypto.
+Binary layout, fixed length 66 bytes:
 
-## Lifecycle and failure behavior
+| Field | Length |
+|---|---:|
+| Magic `VAKW` | 4 bytes |
+| Format version | 1 byte |
+| IV length (must be 12) | 1 byte |
+| GCM IV | 12 bytes |
+| Ciphertext + 128-bit tag | 48 bytes |
 
-- A missing key with an existing vault is a recovery/error state, not permission to silently create a replacement key.
-- Keystore invalidation, app restore to a different device, and OS/provider errors must produce a clear locked-vault state.
-- Never fall back to storing the DEK unencrypted.
-- Do not log key bytes, plaintext vault payloads, IV+tag envelopes, or JNI arguments.
-- Avoid long-lived DEK copies; zeroize Rust buffers best-effort after use. JNI/ART copies mean zeroization is not a guarantee.
-- Serialize vault operations with a process-level mutex and write encrypted files atomically in app-private no-backup storage.
+AAD is the fixed UTF-8 domain string `app.violet.auth|violet-auth-vault|dek-wrap|v1`. It binds the wrapped key to this app, vault purpose and format generation; it does not depend on mutable account labels.
 
-## Required tests before integration is accepted
+Unknown versions, malformed lengths, wrong key, tampering, or authentication failures are rejected. A missing key during unwrap is an error; the adapter never silently creates a replacement.
 
-1. API 26 emulator/device: create key, wrap, unwrap, delete.
-2. API 36 and 37: same matrix; verify behavior changes and provider selection.
-3. Wrong AAD, wrong IV, altered ciphertext/tag, malformed envelope all fail closed.
+## Current integration boundary
+
+The Java adapter is compiled into the Android app module. **It is not yet callable from Rust**: the current application entry point is Slint's NativeActivity backend, and this repository does not yet contain a JNI registration/dispatch layer or a Rust key-provider abstraction. Do not connect vault persistence to this adapter until that boundary is implemented and tested.
+
+The next slice is a narrow JNI bridge and Rust provider abstraction with fixed-size validation, explicit error mapping, serialized vault operations, and best-effort DEK zeroization. JNI/ART copies mean zeroization cannot be guaranteed for every copy.
+
+## Instrumentation tests authored
+
+Source: `android/app/src/androidTest/java/app/violet/auth/crypto/VaultKeyStoreTest.java`
+
+- Create key, wrap and unwrap a random 256-bit DEK.
+- Reject altered ciphertext/tag.
+- Reject malformed and unsupported envelopes.
+- Confirm a missing key fails closed instead of creating a replacement.
+- Reject a DEK with the wrong length.
+
+The Android test APK is added to CI compilation via `assembleAndroidTest`. These tests require an Android device/emulator with Android Keystore and have **not** been executed by CI yet.
+
+## Required runtime validation
+
+1. Android 8/API 26 device or emulator: create, wrap, unwrap, delete.
+2. Representative newer Android versions: repeat the same matrix.
+3. Wrong AAD, IV, altered ciphertext/tag, malformed envelope all fail closed.
 4. Key loss/invalidation does not overwrite or reset existing vault data.
-5. Process death between temp-file write and rename leaves either old or new valid vault, never partial plaintext.
-6. No secret values appear in logcat, crash messages, or debug formatting.
+5. Verify behavior after process death and app data restore scenarios.
+6. Confirm no secret values appear in logcat, crash messages, or debug formatting.
 
-## Implementation order
-
-1. Add Kotlin Keystore adapter and unit/instrumentation tests.
-2. Add JNI bridge with fixed-size input validation and explicit error mapping.
-3. Add Rust key-provider trait so host tests can inject a deterministic test provider.
-4. Integrate DEK wrap/unwrap into vault open/create.
-5. Validate on API 26, 36, and 37 before marking Android Keystore complete.
+A successful Gradle build or instrumentation-test APK compilation is not proof of runtime Keystore behavior. Production acceptance requires device/emulator execution and independent security review.

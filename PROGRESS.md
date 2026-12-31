@@ -4,12 +4,12 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M6.0 — First successful ARM64 debug APK build in GitHub Actions
-- Status: GitHub Actions run #69 is fully green: Rust host tests passed, Android ARM64 Rust native library compiled, Gradle assembleDebug succeeded, and a debug APK artifact was uploaded. This confirms CI packaging only; device launch/runtime compatibility and Keystore/JNI remain pending.
+- Milestone: M7.1 — Android Keystore Java adapter authored; CI/device validation pending
+- Status: Prior CI baseline #81 was fully green. M7.1 adds an Android Keystore AES-256-GCM DEK wrapper, instrumentation tests, and CI compilation of the Android test APK. The new workflow run has not yet been inspected. JNI/Rust integration and runtime Keystore tests remain pending.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
-- User-approved compatibility requirement: Android 8.0 (API 26) minimum through Android 17 (API 37) and later supported Android versions.
+- User-approved compatibility requirement: Android 8.0 (API 26) minimum; support later Android versions without chasing each newest API target.
 
 ## Android compatibility policy
 
@@ -19,7 +19,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - Android 8.0–17 compatibility is a product requirement, not yet a verified runtime result.
 - New Android APIs must be guarded; features unavailable on API 26 need a safe fallback or must be disabled.
 - Current native ABI lane: arm64-v8a only.
-- Required runtime matrix: API 26, 28, 31, 36 and 37.
+- Runtime validation: API 26 plus representative newer Android versions; no dedicated Android 17 target-chasing requirement.
 - Large-screen/resizable behavior must be validated for Android 17 target behavior.
 
 ## Product direction
@@ -61,7 +61,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 - [ ] Complete the manual/device cases in replica/test-plan.md; the automated Rust unit tests ran (18 passed) in Actions #69.
 - [ ] Install and launch debug APK on a physical ARM64 device; then validate Android 8/API 26 through Android 17/API 37, including intermediate APIs.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
-- [ ] Implement Android Keystore AES-GCM wrapping bridge according to docs/android-keystore-bridge.md and test on API 26, 36 and 37.
+- [~] Java Android Keystore AES-256-GCM DEK wrapper and instrumentation tests authored; JNI/Rust integration and device execution remain pending.
 - [ ] Verify atomic file behavior and permissions on Android app-private storage; host unit tests passed, Android runtime storage validation remains pending.
 - [ ] Implement DEK generation and key lifecycle through Android Keystore-backed design.
 - [ ] Add atomic app-private encrypted file storage and vault serialization.
@@ -94,7 +94,7 @@ This file is the source of truth for the next contributor. Update and commit it 
 | M5.3 | Independent Rust host-test CI job and QA plan | CI job green; 18 tests passed |
 | M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
 | M7 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
-| M8 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |
+| M8 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |\n| M7.1 | Android Keystore Java DEK wrapper + instrumentation test source | Implemented; CI/device validation pending |\n| M7.2 | JNI bridge + Rust key-provider abstraction + vault integration | Pending |
 
 ## Security gates
 
@@ -276,3 +276,17 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - This validates formatting, host unit tests, and Android ARM64 debug packaging only. It does not establish physical-device launch, Android 8–newer runtime compatibility, Keystore integration, or production release readiness.
 - Android minimum remains API 26 (Android 8); compile/target SDK remain practical CI values and Android 17 is not a special project target.
 - Next implementation gate: inspect current Android module/JNI structure and implement the Android Keystore DEK-wrapping bridge with focused tests before connecting vault persistence to the UI.
+
+
+## 2026-12-31 — M7.1 Android Keystore adapter implementation
+
+- Audited the current Android module and Rust vault. The Android app uses Slint NativeActivity; there was no Kotlin/Java source set, JNI registration layer, or Rust key-provider abstraction. The Rust vault still accepts a caller-owned 32-byte DEK.
+- Added `android/app/src/main/java/app/violet/auth/crypto/VaultKeyStore.java`: AndroidKeyStore AES-256 key generation, AES/GCM/NoPadding DEK wrapping with provider-generated 96-bit IV and 128-bit tag, fixed AAD, strict 66-byte versioned envelope validation, missing-key fail-closed behavior, and explicit key deletion.
+- Added Android instrumentation test source covering wrap/unwrap, tamper rejection, malformed/unsupported envelopes, missing-key behavior, and invalid DEK length.
+- Updated both Groovy and Kotlin DSL app build files with AndroidX instrumentation dependencies and runner configuration because both build-script variants exist in the repository.
+- Updated CI to run `assembleDebug assembleAndroidTest` and upload the instrumentation-test APK separately. This compiles the test APK but does not execute it on an emulator/device.
+- Rewrote `docs/android-keystore-bridge.md` to accurately describe the Java adapter and the still-missing JNI/Rust integration boundary.
+- Android minSdk remains 26; no Internet permission or biometric requirement was added. StrongBox is not required.
+- Commits: adapter `f3a580213ddfbc6fb912459b2497f33c13c37aa6b2803c2f1076317712174e0f`; instrumentation tests `d1b13bc2ffa50cd9bf8abfe59467ab6983f6f77bdc9c2b9482473d32cca01474`; Gradle config `fb50097922d9d24c2d74a09fb6599c75fd53c3438ddb59c0c4e0b70968999947` and `fbb2fba2a697645b7a1a21b6389f8867cd8fd9667438e11972654420e919a1b3`; docs `87beed468e66262405c9bd147e706ef7548d47d30f4a666bacb919f9ff77fab7`; workflow `275752ad01bcd25defe8af9b3e1aff69263019909eb2c160b92da4d04eae290f`.
+- Validation status: awaiting Actions run for the workflow change. No claim yet that Java compiles, instrumentation tests execute, or Keystore works on Android 8/newer devices.
+- Next: inspect the new Actions run and fix compile issues from logs. After CI is green, implement a narrow JNI bridge and Rust key-provider abstraction; only then connect DEK lifecycle to encrypted vault persistence.

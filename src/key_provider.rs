@@ -126,7 +126,9 @@ mod android {
             operation(&mut env)
         }
 
-        fn local_class<'local>(env: &mut JNIEnv<'local>) -> Result<JClass<'local>, KeyProviderError> {
+        fn local_class<'local>(
+            env: &mut JNIEnv<'local>,
+        ) -> Result<JClass<'local>, KeyProviderError> {
             let global = VAULT_KEY_STORE_CLASS
                 .get()
                 .ok_or(KeyProviderError::NotInitialized)?;

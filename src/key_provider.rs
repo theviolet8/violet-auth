@@ -42,9 +42,9 @@ mod android {
         objects::{JByteArray, JString, JValue},
         sys::{JNIEnv as RawJNIEnv, jclass},
     };
-    use std::path::PathBuf;\n    use std::path::PathBuf;
+    use std::path::PathBuf;
     use std::sync::OnceLock;
-    use std::time::{Duration, Instant};\n    use std::time::{Duration, Instant};
+    use std::time::{Duration, Instant};
     use zeroize::Zeroize;
 
     static ANDROID_VM: OnceLock<JavaVM> = OnceLock::new();

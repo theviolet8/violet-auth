@@ -53,7 +53,7 @@ mod android {
         raw_env: *mut RawJNIEnv,
         _class: jclass,
     ) {
-        let Ok(mut env) = (unsafe { JNIEnv::from_raw(raw_env) }) else {
+        let Ok(env) = (unsafe { JNIEnv::from_raw(raw_env) }) else {
             return;
         };
         if let Ok(vm) = env.get_java_vm() {
@@ -119,12 +119,16 @@ mod android {
                 .convert_byte_array(&output)
                 .map_err(|_| KeyProviderError::PlatformFailure)?;
             if method == "bridgeUnwrapDek" {
-                let _ = env.call_static_method(
-                    class,
-                    "bridgeClearBytes",
-                    "([B)V",
-                    &[JValue::Object(&output)],
-                );
+                if let Ok(clear_class) =
+                    env.find_class("app/violet/auth/crypto/VaultKeyStore")
+                {
+                    let _ = env.call_static_method(
+                        clear_class,
+                        "bridgeClearBytes",
+                        "([B)V",
+                        &[JValue::Object(&output)],
+                    );
+                }
             }
             Ok(bytes)
         }

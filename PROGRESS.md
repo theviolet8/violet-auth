@@ -233,3 +233,13 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Added `cargo fmt --all -- --check` to the independent host CI lane before tests. This formatting gate is committed but has not yet been verified by a subsequent Actions run.
 - Commits: Slint edition `837dc265b22fb1daa5c7a4bebffa75f0b077a0a11292c76dd752ba916ed3d8a4`; store warning cleanup `ca0bb044a3ab4861a1c5f3e21db89bccca492161b528cc4d6660f1614bc02271`; formatting gate `eb852634805d497a5ac747a573314f3c785bf1a5d400fc37aff2cdddfb55909e`.
 - No new run is yet verified for the formatting-gate commit. Keep run #69 as the known-good build baseline.
+
+## 2026-12-31 — M6.2 Rust formatting gate diagnosis and test visibility
+
+- Re-inspected GitHub Actions run #74 (run ID 52936659249), triggered by formatting-gate commit `eb852634805d497a5ac747a573314f3c785bf1a5d400fc37aff2cdddfb55909e`.
+- The Android ARM64 job passed all steps again, including native Rust compilation, Gradle `assembleDebug`, and APK artifact upload.
+- The Rust host job failed specifically at `cargo fmt --all -- --check`. The formatter reported style-only diffs in `src/lib.rs`, `src/otp.rs`, `src/otpauth.rs`, `src/store.rs`, and `src/vault.rs`. Because the formatting step failed, `cargo test --lib` was skipped in run #74. This is not evidence of a Rust test failure; the tests did not execute in that run.
+- Updated the workflow so the host unit-test step still runs after the formatting check has executed, even if rustfmt reports differences. The formatting gate remains blocking and visible; this change does not pretend the source is formatted.
+- Workflow change commit: `30570aff720fc01343cf946a2bdb87d26d302e5b90d1c74bdb6f91ef608a7bf9`.
+- Verification: follow-up workflow for this commit has not yet been inspected. No claim that the formatter is clean or that the follow-up unit tests passed.
+- Next: use the next run's formatter output and test results to produce a real source formatting patch for the five Rust modules, then require both `cargo fmt --all -- --check` and `cargo test --lib` to pass before advancing app functionality.

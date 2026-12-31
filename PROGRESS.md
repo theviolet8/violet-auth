@@ -4,8 +4,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Current checkpoint
 
-- Milestone: M5.3 — Independent Rust host-test job and QA plan
-- Status: added a dedicated Rust host-test job separate from Android packaging and authored a structured QA plan (F01–F06). No CI run has appeared for the latest commits, so tests remain unexecuted; Android Keystore implementation remains pending.
+- Milestone: M5.8 — First green Rust host tests; Android platform discovery fix
+- Status: GitHub Actions run #67 confirms the Rust host-test job passes. Android native build now reaches Slint's build script but fails to discover the installed Android platform JAR; workflow updated to export ANDROID_JAR/ANDROID_PLATFORM explicitly. Awaiting run after this fix. Keystore implementation remains pending.
 - Date: 2026-12-31
 - Repository: https://github.com/theviolet8/violet-auth
 - Product name: Violet Auth. Visual brand: emerald green with restrained gold accents.
@@ -57,8 +57,9 @@ This file is the source of truth for the next contributor. Update and commit it 
 
 ## Pending validation and implementation
 
-- [ ] Re-run GitHub Actions after explicit `ref: main` checkout fix and independent host-test job; no workflow run is yet associated with the latest commit.
-- [ ] Execute the new cases in replica/test-plan.md; current status is authored, not executed.\n- [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
+- [x] SHA-256 checkout works; independent Rust host-test job passed in Actions run #67. [ ] Verify Android build after explicit Android platform environment fix.
+- [ ] Execute the new cases in replica/test-plan.md; current status is authored, not executed.
+- [ ] Run app on Android 8/API 26 and Android 17/API 37, plus intermediate API levels.
 - [ ] Add x86_64 native build lane if emulator CI is required; current packaging is arm64-v8a only.
 - [ ] Implement Android Keystore AES-GCM wrapping bridge according to docs/android-keystore-bridge.md and test on API 26, 36 and 37.
 - [ ] Verify atomic file behavior and permissions on Android app-private storage; host tests are authored but not yet executed.
@@ -89,7 +90,8 @@ This file is the source of truth for the next contributor. Update and commit it 
 | M3 | Android packaging and vault threat model | Design/config committed; build pending |
 | M4 | Android 8–17 policy and Rust AEAD vault prototype | Implemented; CI validation pending |
 | M5 | Bounded account serialization and encrypted file-store prototype | Authored; CI validation pending |
-| M5 | Android Keystore bridge and encrypted persistence | Pending |\n| M5.3 | Independent Rust host-test CI job and QA plan | Committed; CI run pending |
+| M5 | Android Keystore bridge and encrypted persistence | Pending |
+| M5.3 | Independent Rust host-test CI job and QA plan | Committed; CI run pending |
 | M6 | Add account → encrypted persistence → live TOTP → copy | Pending |
 | M7 | QR, edit/delete, accessibility, themes, auto-lock | Pending |
 | M8 | Encrypted backup/restore, CI hardening, signed APK and security review | Pending |
@@ -111,8 +113,8 @@ Never claim production readiness without independent review. Use maintained, vet
 
 ## Next actions
 
-1. Confirm GitHub Actions can fetch `main` with explicit checkout ref; investigate repository ref/event SHA mismatch if checkout still fails.
-2. Confirm cargo test --lib passes, including vault tests.
+1. Verify the Android native build after exporting ANDROID_JAR and ANDROID_PLATFORM; inspect the next Actions log.
+2. Keep the green Rust host-test lane and add formatting/lint checks where compatible.
 3. Implement and test Android Keystore AES-GCM wrap/unwrap bridge per `docs/android-keystore-bridge.md`, keeping the DEK out of persistent plaintext storage.
 4. Verify atomic encrypted file persistence on Android app-private storage.
 5. Build the add-account UI flow and connect parser → OTP → vault.
@@ -201,3 +203,12 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Compatibility clarification: minSdk remains 26 (Android 8). API 37 / Android 17 remains a required runtime test target; targetSdk 36 does not prevent installation on Android 17, but API 37 behavior still needs device/emulator verification. We will only raise compile/target SDK after the corresponding platform package is actually available.
 - Commits: `899f5c13...` (Slint feature), `6ccd4b6...` (SDK setup v4), `32fe4cea...` (diagnosis); current corrective commits are recorded in Git history.
 - No green CI run or APK is claimed yet. Next step is to inspect the next Actions run and fix only errors shown by its logs.
+
+
+## 2026-12-31 — M5.8 Rust host tests green; Android SDK discovery diagnosed
+
+- Inspected GitHub Actions run #67 (run ID 52934814913), commit 2b925b20372413c37d8abdc60999e96bcea37b1d99666c2c240910e69c7284c6.
+- SHA-256 checkout succeeded. The independent `rust-host-tests` job completed successfully, including `cargo test --lib`.
+- Android SDK setup and package installation succeeded, as did Rust target setup and cargo-ndk installation. Android native compilation failed in `i-slint-backend-android-activity` build.rs with the exact error `No Android platforms found`; Gradle/APK steps were skipped as a consequence.
+- Updated `.github/workflows/android.yml` to verify the installed API 36 `android.jar` and export `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_PLATFORM=36`, and `ANDROID_JAR` before invoking Cargo. This targets Slint's documented build-script environment variables rather than changing the product's Android 8 minimum.
+- Fix commit: 18b0cbe25c232621bbbd67d601b5e70c718de9504b3f17611fa9fef591cb36fd. Follow-up workflow has not yet been inspected; Android build remains unverified and no APK is claimed.

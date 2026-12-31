@@ -3,6 +3,7 @@ use data_encoding::{BASE32, BASE32_NOPAD};
 use percent_encoding::percent_decode_str;
 use std::collections::BTreeMap;
 use url::Url;
+use zeroize::Zeroize;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum OtpKind {
@@ -21,6 +22,12 @@ pub struct OtpAccount {
     pub period: Option<u64>,
     /// HOTP moving factor. Present only for HOTP.
     pub counter: Option<u64>,
+}
+
+impl Drop for OtpAccount {
+    fn drop(&mut self) {
+        self.secret.zeroize();
+    }
 }
 
 impl core::fmt::Debug for OtpAccount {

@@ -3,7 +3,6 @@ package app.violet.auth.crypto;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
@@ -72,12 +71,16 @@ public final class VaultKeyStoreTest {
     }
 
     @Test
-    public void missingKeyDoesNotSilentlyCreateReplacement() {
-        byte[] plausibleEnvelope = new byte[66];
-        assertThrows(
-                GeneralSecurityException.class,
-                () -> keyStore.unwrapDek(plausibleEnvelope));
-        assertTrue(true); // The failure itself is the fail-closed assertion.
+    public void missingKeyDoesNotSilentlyCreateReplacement() throws Exception {
+        keyStore.createWrappingKey();
+        byte[] dek = new byte[32];
+        new SecureRandom().nextBytes(dek);
+        byte[] envelope = keyStore.wrapDek(dek);
+        keyStore.deleteWrappingKey();
+
+        assertThrows(GeneralSecurityException.class, () -> keyStore.unwrapDek(envelope));
+        assertThrows(GeneralSecurityException.class, () -> keyStore.wrapDek(dek));
+        Arrays.fill(dek, (byte) 0);
     }
 
     @Test

@@ -42,7 +42,9 @@ mod android {
         objects::{JByteArray, JString, JValue},
         sys::{JNIEnv as RawJNIEnv, jclass},
     };
-    use std::path::PathBuf;\n    use std::sync::OnceLock;\n    use std::time::{Duration, Instant};
+    use std::path::PathBuf;\n    use std::path::PathBuf;
+    use std::sync::OnceLock;
+    use std::time::{Duration, Instant};\n    use std::time::{Duration, Instant};
     use zeroize::Zeroize;
 
     static ANDROID_VM: OnceLock<JavaVM> = OnceLock::new();
@@ -64,6 +66,51 @@ mod android {
     pub struct AndroidKeyProvider;
 
     impl AndroidKeyProvider {
+        /// Wait briefly for NativeActivity's onCreate callback to publish JavaVM.
+        pub fn wait_until_initialized(timeout: Duration) -> Result<(), KeyProviderError> {
+            let started = Instant::now();
+            while ANDROID_VM.get().is_none() && started.elapsed() < timeout {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            if ANDROID_VM.get().is_some() {
+                Ok(())
+            } else {
+                Err(KeyProviderError::NotInitialized)
+            }
+        }
+
+        /// Resolves the app-private no-backup directory supplied by Android.
+        pub fn vault_path() -> Result<PathBuf, KeyProviderError> {
+            Self::with_env(|env| {
+                let class = env
+                    .find_class("app/violet/auth/crypto/VaultKeyStore")
+                    .map_err(|_| {
+                        let _ = env.exception_clear();
+                        KeyProviderError::PlatformFailure
+                    })?;
+                let value = env
+                    .call_static_method(class, "bridgeVaultPath", "()Ljava/lang/String;", &[])
+                    .map_err(|_| {
+                        let _ = env.exception_clear();
+                        KeyProviderError::PlatformFailure
+                    })?
+                    .l()
+                    .map_err(|_| KeyProviderError::PlatformFailure)?;
+                if value.is_null() {
+                    return Err(KeyProviderError::PlatformFailure);
+                }
+                let value = JString::from(value);
+                let path: String = env
+                    .get_string(&value)
+                    .map_err(|_| KeyProviderError::PlatformFailure)?
+                    .into();
+                if path.is_empty() {
+                    return Err(KeyProviderError::PlatformFailure);
+                }
+                Ok(PathBuf::from(path))
+            })
+        }
+
         fn with_env<T>(
             operation: impl FnOnce(&mut JNIEnv<'_>) -> Result<T, KeyProviderError>,
         ) -> Result<T, KeyProviderError> {

@@ -36,3 +36,8 @@ Do not post OTP seeds, recovery codes, passwords, or vault files in issues. See 
 ## License
 
 Apache-2.0 is proposed; confirm before the first distributable release.
+
+
+## Current status — 2026-12-31 (M7.11)
+
+Early development, **not production-ready**. Rust OTP/URI logic, encrypted local vault lifecycle prototype, Android Keystore/JNI integration, and basic account operations are present. GitHub Actions run #154 passed formatting, Rust host tests, and Android ARM64 debug packaging. The APK is arm64-v8a only and has not been verified launching on a physical device or emulator; Android instrumentation tests were packaged but not run. Repeated account-card UI, backup/restore, complete authentication/auto-lock, and independent security review remain outstanding. See [PROGRESS.md](PROGRESS.md).

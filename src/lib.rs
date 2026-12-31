@@ -276,17 +276,27 @@ pub fn android_main(app: slint::android::AndroidApp) {
                 let weak_copy = ui.as_weak();
                 let session_for_copy = Rc::clone(&session);
                 ui.on_copy_code_requested(move |account_name| {
-                    let now = SystemTime::now().duration_since(UNIX_EPOCH)
-                        .map(|duration| duration.as_secs()).unwrap_or(0);
-                    let result = session_for_copy.borrow().code_for_account(account_name.as_str(), now);
+                    let now = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|duration| duration.as_secs())
+                        .unwrap_or(0);
+                    let result = session_for_copy
+                        .borrow()
+                        .code_for_account(account_name.as_str(), now);
                     if let Some(ui) = weak_copy.upgrade() {
                         match result {
                             Ok(code) => match AndroidKeyProvider::copy_otp(&code) {
-                                Ok(()) => ui.set_vault_status("Code copied to system clipboard".into()),
-                                Err(_) => ui.set_vault_status("Could not access system clipboard".into()),
+                                Ok(()) => {
+                                    ui.set_vault_status("Code copied to system clipboard".into())
+                                }
+                                Err(_) => {
+                                    ui.set_vault_status("Could not access system clipboard".into())
+                                }
                             },
-                            Err(crate::app_vault::AppVaultError::AmbiguousAccount) =>
-                                ui.set_vault_status("Account name is ambiguous; use a unique name".into()),
+                            Err(crate::app_vault::AppVaultError::AmbiguousAccount) => ui
+                                .set_vault_status(
+                                    "Account name is ambiguous; use a unique name".into(),
+                                ),
                             Err(_) => ui.set_vault_status("Account not found".into()),
                         }
                     }
@@ -295,19 +305,28 @@ pub fn android_main(app: slint::android::AndroidApp) {
                 let weak_hotp = ui.as_weak();
                 let session_for_hotp = Rc::clone(&session);
                 ui.on_advance_hotp_requested(move |account_name| {
-                    let result = session_for_hotp.borrow_mut().advance_hotp(account_name.as_str());
+                    let result = session_for_hotp
+                        .borrow_mut()
+                        .advance_hotp(account_name.as_str());
                     if let Some(ui) = weak_hotp.upgrade() {
                         match result {
                             Ok(()) => {
-                                let now = SystemTime::now().duration_since(UNIX_EPOCH)
-                                    .map(|duration| duration.as_secs()).unwrap_or(0);
-                                ui.set_account_summary(session_for_hotp.borrow().display_summary(now).into());
+                                let now = SystemTime::now()
+                                    .duration_since(UNIX_EPOCH)
+                                    .map(|duration| duration.as_secs())
+                                    .unwrap_or(0);
+                                ui.set_account_summary(
+                                    session_for_hotp.borrow().display_summary(now).into(),
+                                );
                                 ui.set_vault_status("HOTP counter advanced and saved".into());
                             }
-                            Err(crate::app_vault::AppVaultError::NotHotp) =>
-                                ui.set_vault_status("This account uses TOTP, not HOTP".into()),
-                            Err(crate::app_vault::AppVaultError::AmbiguousAccount) =>
-                                ui.set_vault_status("Account name is ambiguous; use a unique name".into()),
+                            Err(crate::app_vault::AppVaultError::NotHotp) => {
+                                ui.set_vault_status("This account uses TOTP, not HOTP".into())
+                            }
+                            Err(crate::app_vault::AppVaultError::AmbiguousAccount) => ui
+                                .set_vault_status(
+                                    "Account name is ambiguous; use a unique name".into(),
+                                ),
                             Err(_) => ui.set_vault_status("Could not advance HOTP counter".into()),
                         }
                     }

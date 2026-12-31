@@ -1,4 +1,5 @@
-pub mod app_vault;\npub mod key_provider;
+pub mod app_vault;
+pub mod key_provider;
 pub mod otp;
 pub mod otpauth;
 pub mod secure_store;

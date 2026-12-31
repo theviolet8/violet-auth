@@ -1,7 +1,7 @@
 pub mod otp;
 pub mod otpauth;
-pub mod vault;
 pub mod store;
+pub mod vault;
 
 slint::slint! {
     #[edition = "1.19"]

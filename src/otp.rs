@@ -46,7 +46,11 @@ fn truncate(mac: &[u8], digits: u32) -> Result<String, OtpError> {
     let chunk = mac.get(offset..offset + 4).ok_or(OtpError::InvalidMac)?;
     let binary = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]) & 0x7fff_ffff;
     let modulus = 10_u32.pow(digits);
-    Ok(format!("{:0width$}", binary % modulus, width = digits as usize))
+    Ok(format!(
+        "{:0width$}",
+        binary % modulus,
+        width = digits as usize
+    ))
 }
 
 fn counter_bytes(counter: u64) -> [u8; 8] {
@@ -95,7 +99,9 @@ pub fn totp(
     if period == 0 {
         return Err(OtpError::InvalidPeriod);
     }
-    let counter = unix_time.checked_div(period).ok_or(OtpError::CounterOverflow)?;
+    let counter = unix_time
+        .checked_div(period)
+        .ok_or(OtpError::CounterOverflow)?;
     hotp(secret, counter, digits, algorithm)
 }
 
@@ -107,11 +113,14 @@ mod tests {
     fn rfc_4226_sha1_test_vectors() {
         let secret = b"12345678901234567890";
         let expected = [
-            "755224", "287082", "359152", "969429", "338314",
-            "254676", "287922", "162583", "399871", "520489",
+            "755224", "287082", "359152", "969429", "338314", "254676", "287922", "162583",
+            "399871", "520489",
         ];
         for (counter, code) in expected.iter().enumerate() {
-            assert_eq!(hotp(secret, counter as u64, 6, OtpAlgorithm::Sha1).unwrap(), *code);
+            assert_eq!(
+                hotp(secret, counter as u64, 6, OtpAlgorithm::Sha1).unwrap(),
+                *code
+            );
         }
     }
 
@@ -127,7 +136,10 @@ mod tests {
             (20_000_000_000, "65353130"),
         ];
         for (time, expected) in vectors {
-            assert_eq!(totp(secret, time, 30, 8, OtpAlgorithm::Sha1).unwrap(), expected);
+            assert_eq!(
+                totp(secret, time, 30, 8, OtpAlgorithm::Sha1).unwrap(),
+                expected
+            );
         }
     }
 
@@ -143,7 +155,10 @@ mod tests {
             (20_000_000_000, "77737706"),
         ];
         for (time, expected) in vectors {
-            assert_eq!(totp(secret, time, 30, 8, OtpAlgorithm::Sha256).unwrap(), expected);
+            assert_eq!(
+                totp(secret, time, 30, 8, OtpAlgorithm::Sha256).unwrap(),
+                expected
+            );
         }
     }
 
@@ -159,15 +174,37 @@ mod tests {
             (20_000_000_000, "47863826"),
         ];
         for (time, expected) in vectors {
-            assert_eq!(totp(secret, time, 30, 8, OtpAlgorithm::Sha512).unwrap(), expected);
+            assert_eq!(
+                totp(secret, time, 30, 8, OtpAlgorithm::Sha512).unwrap(),
+                expected
+            );
         }
     }
 
     #[test]
     fn rejects_invalid_inputs_and_preserves_leading_zeroes() {
-        assert_eq!(hotp(b"", 0, 6, OtpAlgorithm::Sha1), Err(OtpError::EmptySecret));
-        assert_eq!(hotp(b"secret", 0, 5, OtpAlgorithm::Sha1), Err(OtpError::InvalidDigits));
-        assert_eq!(totp(b"secret", 1, 0, 6, OtpAlgorithm::Sha1), Err(OtpError::InvalidPeriod));
-        assert_eq!(totp(b"12345678901234567890", 1_111_111_109, 30, 8, OtpAlgorithm::Sha1).unwrap(), "07081804");
+        assert_eq!(
+            hotp(b"", 0, 6, OtpAlgorithm::Sha1),
+            Err(OtpError::EmptySecret)
+        );
+        assert_eq!(
+            hotp(b"secret", 0, 5, OtpAlgorithm::Sha1),
+            Err(OtpError::InvalidDigits)
+        );
+        assert_eq!(
+            totp(b"secret", 1, 0, 6, OtpAlgorithm::Sha1),
+            Err(OtpError::InvalidPeriod)
+        );
+        assert_eq!(
+            totp(
+                b"12345678901234567890",
+                1_111_111_109,
+                30,
+                8,
+                OtpAlgorithm::Sha1
+            )
+            .unwrap(),
+            "07081804"
+        );
     }
 }

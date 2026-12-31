@@ -55,7 +55,13 @@ pub fn seal(plaintext: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, VaultError> {
     let nonce = XNonce::from_slice(&nonce_bytes);
     let aad = [MAGIC.as_slice(), &[VERSION]].concat();
     let ciphertext = cipher
-        .encrypt(nonce, Payload { msg: plaintext, aad: &aad })
+        .encrypt(
+            nonce,
+            Payload {
+                msg: plaintext,
+                aad: &aad,
+            },
+        )
         .map_err(|_| VaultError::AuthenticationFailed)?;
 
     let mut envelope = Vec::with_capacity(HEADER_LEN + ciphertext.len());
@@ -70,7 +76,9 @@ pub fn seal(plaintext: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, VaultError> {
 /// Authenticate and decrypt a vault envelope. No plaintext is returned unless
 /// the complete AEAD tag verifies successfully.
 pub fn open(envelope: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, VaultError> {
-    if envelope.len() < HEADER_LEN + TAG_LEN || envelope.len() > HEADER_LEN + MAX_PLAINTEXT_LEN + TAG_LEN {
+    if envelope.len() < HEADER_LEN + TAG_LEN
+        || envelope.len() > HEADER_LEN + MAX_PLAINTEXT_LEN + TAG_LEN
+    {
         return Err(VaultError::InvalidEnvelope);
     }
     if &envelope[..8] != MAGIC || envelope[8] != VERSION {
@@ -82,7 +90,13 @@ pub fn open(envelope: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, VaultError> {
     let cipher = XChaCha20Poly1305::new_from_slice(key).map_err(|_| VaultError::InvalidKey)?;
     let aad = [MAGIC.as_slice(), &[VERSION]].concat();
     cipher
-        .decrypt(nonce, Payload { msg: ciphertext, aad: &aad })
+        .decrypt(
+            nonce,
+            Payload {
+                msg: ciphertext,
+                aad: &aad,
+            },
+        )
         .map_err(|_| VaultError::AuthenticationFailed)
 }
 
@@ -105,7 +119,10 @@ mod tests {
     fn rejects_wrong_key_and_tampering() {
         let key = [0x11; 32];
         let mut envelope = seal(b"secret seed", &key).unwrap();
-        assert_eq!(open(&envelope, &[0x22; 32]), Err(VaultError::AuthenticationFailed));
+        assert_eq!(
+            open(&envelope, &[0x22; 32]),
+            Err(VaultError::AuthenticationFailed)
+        );
         let last = envelope.len() - 1;
         envelope[last] ^= 0x80;
         assert_eq!(open(&envelope, &key), Err(VaultError::AuthenticationFailed));
@@ -115,7 +132,10 @@ mod tests {
     fn rejects_bad_header_and_truncation() {
         let key = [0x33; 32];
         let envelope = seal(b"payload", &key).unwrap();
-        assert_eq!(open(&envelope[..envelope.len()-1], &key), Err(VaultError::AuthenticationFailed));
+        assert_eq!(
+            open(&envelope[..envelope.len() - 1], &key),
+            Err(VaultError::AuthenticationFailed)
+        );
         let mut bad_magic = envelope.clone();
         bad_magic[0] ^= 1;
         assert_eq!(open(&bad_magic, &key), Err(VaultError::InvalidEnvelope));

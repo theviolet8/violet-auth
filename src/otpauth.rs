@@ -164,12 +164,22 @@ pub fn parse_otpauth_uri(input: &str) -> Result<OtpAccount, OtpUriError> {
 
     let mut params = BTreeMap::new();
     for (key, value) in url.query_pairs() {
-        if params.insert(key.into_owned(), value.into_owned()).is_some() {
+        if params
+            .insert(key.into_owned(), value.into_owned())
+            .is_some()
+        {
             return Err(OtpUriError::DuplicateParameter);
         }
     }
 
-    const ALLOWED: &[&str] = &["secret", "issuer", "algorithm", "digits", "period", "counter"];
+    const ALLOWED: &[&str] = &[
+        "secret",
+        "issuer",
+        "algorithm",
+        "digits",
+        "period",
+        "counter",
+    ];
     if params.keys().any(|key| !ALLOWED.contains(&key.as_str())) {
         return Err(OtpUriError::UnknownParameter);
     }
@@ -178,7 +188,10 @@ pub fn parse_otpauth_uri(input: &str) -> Result<OtpAccount, OtpUriError> {
     let secret = decode_secret(raw_secret)?;
 
     let query_issuer = params.get("issuer").map(|value| value.trim().to_owned());
-    if query_issuer.as_ref().is_some_and(|issuer| issuer.is_empty()) {
+    if query_issuer
+        .as_ref()
+        .is_some_and(|issuer| issuer.is_empty())
+    {
         return Err(OtpUriError::InvalidIssuer);
     }
     if let (Some(from_label), Some(from_query)) = (&label_issuer, &query_issuer) {
@@ -188,7 +201,11 @@ pub fn parse_otpauth_uri(input: &str) -> Result<OtpAccount, OtpUriError> {
     }
     let issuer = query_issuer.or(label_issuer);
 
-    let algorithm = match params.get("algorithm").map(|v| v.to_ascii_uppercase()).as_deref() {
+    let algorithm = match params
+        .get("algorithm")
+        .map(|v| v.to_ascii_uppercase())
+        .as_deref()
+    {
         None | Some("SHA1") => OtpAlgorithm::Sha1,
         Some("SHA256") => OtpAlgorithm::Sha256,
         Some("SHA512") => OtpAlgorithm::Sha512,
@@ -196,7 +213,9 @@ pub fn parse_otpauth_uri(input: &str) -> Result<OtpAccount, OtpUriError> {
     };
 
     let digits = match params.get("digits") {
-        Some(value) => value.parse::<u32>().map_err(|_| OtpUriError::InvalidDigits)?,
+        Some(value) => value
+            .parse::<u32>()
+            .map_err(|_| OtpUriError::InvalidDigits)?,
         None => 6,
     };
     if !(6..=8).contains(&digits) {
@@ -209,7 +228,9 @@ pub fn parse_otpauth_uri(input: &str) -> Result<OtpAccount, OtpUriError> {
                 return Err(OtpUriError::UnexpectedParameter);
             }
             let period = match params.get("period") {
-                Some(value) => value.parse::<u64>().map_err(|_| OtpUriError::InvalidPeriod)?,
+                Some(value) => value
+                    .parse::<u64>()
+                    .map_err(|_| OtpUriError::InvalidPeriod)?,
                 None => 30,
             };
             if period == 0 {
@@ -248,9 +269,9 @@ mod tests {
 
     #[test]
     fn parses_totp_with_issuer_prefix_and_defaults() {
-        let account = parse_otpauth_uri(
-            "otpauth://totp/Example:alice%40example.com?secret=JBSWY3DPEHPK3PXP",
-        ).unwrap();
+        let account =
+            parse_otpauth_uri("otpauth://totp/Example:alice%40example.com?secret=JBSWY3DPEHPK3PXP")
+                .unwrap();
         assert_eq!(account.kind, OtpKind::Totp);
         assert_eq!(account.issuer.as_deref(), Some("Example"));
         assert_eq!(account.account_name, "alice@example.com");
@@ -275,7 +296,8 @@ mod tests {
     #[test]
     fn rejects_duplicate_unknown_and_conflicting_parameters() {
         assert_eq!(
-            parse_otpauth_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&secret=JBSWY3DPEHPK3PXP").unwrap_err(),
+            parse_otpauth_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&secret=JBSWY3DPEHPK3PXP")
+                .unwrap_err(),
             OtpUriError::DuplicateParameter
         );
         assert_eq!(
@@ -283,7 +305,8 @@ mod tests {
             OtpUriError::UnknownParameter
         );
         assert_eq!(
-            parse_otpauth_uri("otpauth://totp/One:a?secret=JBSWY3DPEHPK3PXP&issuer=Two").unwrap_err(),
+            parse_otpauth_uri("otpauth://totp/One:a?secret=JBSWY3DPEHPK3PXP&issuer=Two")
+                .unwrap_err(),
             OtpUriError::InvalidIssuer
         );
     }

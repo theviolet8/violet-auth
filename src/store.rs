@@ -187,6 +187,48 @@ mod tests {
         assert!(!format!("{:?}", restored[0]).contains("Hello!"));
     }
 
+    fn test_vault_path() -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        std::env::temp_dir().join(format!(
+            "violet-auth-store-{}-{}.vault",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    #[test]
+    fn encrypted_file_round_trip_and_wrong_key_rejection() {
+        let path = test_vault_path();
+        let account = parse_otpauth_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        let key = [7u8; 32];
+        let wrong_key = [8u8; 32];
+
+        save_atomic(&path, &[account], &key).unwrap();
+        let restored = load(&path, &key).unwrap();
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].account_name, "alice");
+        assert!(load(&path, &wrong_key).is_err());
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn encrypted_file_rejects_ciphertext_tampering() {
+        let path = test_vault_path();
+        let account = parse_otpauth_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        let key = [9u8; 32];
+
+        save_atomic(&path, &[account], &key).unwrap();
+        let mut bytes = fs::read(&path).unwrap();
+        let last = bytes.last_mut().expect("vault envelope is non-empty");
+        *last ^= 0x80;
+        fs::write(&path, bytes).unwrap();
+
+        assert!(load(&path, &key).is_err());
+        let _ = fs::remove_file(path);
+    }
+
     #[test]
     fn rejects_trailing_bytes_and_invalid_payloads() {
         let account = parse_otpauth_uri("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP").unwrap();

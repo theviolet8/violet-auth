@@ -119,9 +119,7 @@ mod android {
                 .convert_byte_array(&output)
                 .map_err(|_| KeyProviderError::PlatformFailure)?;
             if method == "bridgeUnwrapDek" {
-                if let Ok(clear_class) =
-                    env.find_class("app/violet/auth/crypto/VaultKeyStore")
-                {
+                if let Ok(clear_class) = env.find_class("app/violet/auth/crypto/VaultKeyStore") {
                     let _ = env.call_static_method(
                         clear_class,
                         "bridgeClearBytes",

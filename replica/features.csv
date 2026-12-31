@@ -1,0 +1,26 @@
+feature,area,priority,status,notes
+Offline TOTP,core,must,planned,RFC 6238
+SHA-1,core,must,planned,Compatibility baseline
+SHA-256 and SHA-512,core,should,planned,Validate URI parameters
+Manual entry,account,must,planned,Strict Base32 validation
+QR enrollment,account,must,planned,Camera permission and URI validation
+Encrypted local vault,security,must,planned,Threat model and review required
+Android Keystore,security,must,planned,Validate real-device behavior
+Biometric unlock,security,should,planned,Safe credential fallback
+Copy OTP,core,must,planned,Explicit user action
+Countdown,core,must,planned,Handle wall-clock changes
+Search,usability,should,planned,Local-only
+Edit/delete,account,must,planned,Confirm destructive action
+Light/dark themes,design,should,planned,Accessible contrast
+AMOLED theme,design,could,planned,Optional pure-black surfaces
+Encrypted backup/restore,backup,must,planned,After vault design
+Aegis-compatible import,import,could,planned,Format research and fixtures
+Auto-lock,security,must,planned,Configurable timeout
+Clipboard cleanup,security,should,planned,Best effort only
+Accessibility,design,must,planned,TalkBack and large text
+Android 16 build,platform,must,planned,Verify SDK/toolchain
+Android 17 build,platform,must,planned,Verify SDK/toolchain
+GitHub Actions CI,delivery,must,planned,fmt clippy test
+APK CI artifact,delivery,must,planned,Clearly label debug builds
+Signed APK release,delivery,must,planned,Owner-managed signing secrets
+No telemetry,privacy,must,planned,No analytics SDK by default

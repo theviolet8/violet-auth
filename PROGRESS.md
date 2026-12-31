@@ -387,3 +387,15 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - CI evidence before these changes: run #141 (ID `52973127872`) passed formatter, Rust host tests, Android ARM64 native build, Gradle debug APK assembly, and AndroidTest APK packaging. This does not validate the new M7.8 commits; their own workflow run must be inspected.
 - No Android emulator or physical-device tests have been performed. QR scanning, editable per-account cards, search, delete, backup/restore, biometric unlock, and auto-lock remain outstanding.
 - Next: inspect CI for M7.8, then build a real per-account list/selection UX and add focused tests for account operations before proceeding to QR scanning.
+
+
+## 2026-12-31 — M7.9 local account management foundation
+
+- Added case-insensitive, local-only account filtering across issuer and account label. The display projection returns only issuer/name, current OTP and TOTP expiry; it never includes secret material. Empty vaults and searches with no matches have distinct states.
+- Added safe account removal by exact issuer/account identity. If issuer is omitted, duplicate account labels are rejected as ambiguous rather than deleting an arbitrary entry.
+- Removal persists the encrypted vault before reporting success and restores the in-memory account at its original position if persistence fails. Dropping a removed OtpAccount invokes its existing secret zeroization behavior.
+- Added host tests for case-insensitive issuer/name search, no-match state, secret non-disclosure, ambiguous deletion, exact issuer deletion, and persistence across reopening.
+- Initial implementation commit: 0b3405380139f84fae09106ee58ccd6fb9bde21235e47c5a2e78c9e6871ec0e8. CI for this commit is pending inspection; do not mark M7.9 validated until formatter, host tests and Android build jobs pass.
+- UI limitation: the current screen still renders a single multiline summary and does not yet expose search input, per-account cards, or a delete confirmation flow. Those are the next UI integration step; account removal is currently a tested vault-session API, not a user-accessible control.
+- M7.8 validation was confirmed separately: run #146 (ID 52974160578, commit 2f26e549...) completed successfully across all three jobs after the newline correction.
+- No Android emulator or physical-device runtime testing has been performed. Minimum Android target remains API 26 (Android 8); compatibility still requires real device/emulator coverage.

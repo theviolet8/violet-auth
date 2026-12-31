@@ -346,3 +346,12 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Connected Android startup to open/create the secure vault and connected the manual `otpauth://` import control to persist accounts. Existing-but-unreadable vaults show an unavailable state and are not automatically recreated or overwritten.
 - This is an initial source integration only. The M7.4 changes have not yet passed CI at the time of this note; formatter, host tests, Android ARM64 build, and Gradle packaging must be inspected before claiming validation.
 - Runtime testing on Android 8/API 26 and newer, including Keystore behavior, NativeActivity/JNI startup ordering, process restart, and manual import, remains outstanding. No instrumentation tests have been executed on a device/emulator.
+
+
+## 2026-12-31 — M7.4 CI diagnosis and corrective follow-up
+
+- Inspected the M7.4 GitHub Actions failures rather than treating them as generic failures. Runs #118–#122 exposed malformed literal newline escapes introduced while editing Rust module/import declarations; these were corrected in subsequent commits. Run #126 also hit a formatter rebase conflict because multiple concurrent commits modified `src/app_vault.rs`; the latest formatter run #127 completed successfully.
+- Run #123 host tests executed 27 tests: 26 passed and one new display-summary assertion failed. The test initially expected an RFC TOTP value while using a different Base32 secret, and a subsequent six-digit expectation was also not consistent with that seed. Corrected the test to use the RFC 6238 secret `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ`, for which the six-digit value at Unix time 59 is `287082`.
+- Removed an unnecessary mutable binding in `src/secure_store.rs` after the compiler warning.
+- Latest workflow #127 (commit `c60f0acdd9a2...`) has a green formatter job. At the time of this note, its Rust host test and Android ARM64 native build jobs are still running; do not claim M7.4 CI green until both finish successfully.
+- M7.4 remains initial integration only. No emulator or physical-device runtime validation has been performed; Keystore access, NativeActivity/JNI class-loader behavior, app restart, and manual URI import still require device testing.

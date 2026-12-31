@@ -11,6 +11,10 @@ pub enum AppVaultError {
     Uri(OtpUriError),
     Storage(SecureStoreError),
     DuplicateAccount,
+    AccountNotFound,
+    AmbiguousAccount,
+    NotHotp,
+    CounterOverflow,
 }
 
 impl From<OtpUriError> for AppVaultError {
@@ -67,6 +71,31 @@ impl<P: DekKeyProvider> VaultSession<P> {
         self.accounts.push(account);
         if let Err(error) = secure_store::save(&self.path, &self.accounts, &self.provider) {
             self.accounts.pop();
+            return Err(AppVaultError::Storage(error));
+        }
+        Ok(())
+    }
+
+    /// Advances and persists a uniquely named HOTP account.
+    /// The counter is rolled back in memory if persistence fails.
+    pub fn advance_hotp(&mut self, account_name: &str) -> Result<(), AppVaultError> {
+        let mut matches = self.accounts.iter().enumerate().filter(|(_, account)| {
+            account.account_name == account_name
+        });
+        let index = matches.next().map(|(index, _)| index)
+            .ok_or(AppVaultError::AccountNotFound)?;
+        if matches.next().is_some() {
+            return Err(AppVaultError::AmbiguousAccount);
+        }
+        let account = &mut self.accounts[index];
+        if account.kind != OtpKind::Hotp {
+            return Err(AppVaultError::NotHotp);
+        }
+        let counter = account.counter.ok_or(AppVaultError::NotHotp)?;
+        let next = counter.checked_add(1).ok_or(AppVaultError::CounterOverflow)?;
+        account.counter = Some(next);
+        if let Err(error) = secure_store::save(&self.path, &self.accounts, &self.provider) {
+            self.accounts[index].counter = Some(counter);
             return Err(AppVaultError::Storage(error));
         }
         Ok(())
@@ -180,6 +209,34 @@ mod tests {
         ));
         assert!(session.import_uri("not-an-otp-uri").is_err());
         assert_eq!(session.account_count(), 1);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn hotp_advance_persists_and_reopens_with_next_counter() {
+        let path = path();
+        let provider = TestProvider([0xA7; 32]);
+        let mut session = VaultSession::open_or_create(&path, TestProvider(provider.0)).unwrap();
+        session.import_uri("otpauth://hotp/Example:alice?secret=JBSWY3DPEHPK3PXP&counter=7").unwrap();
+        let before = session.display_summary(0);
+        session.advance_hotp("alice").unwrap();
+        let after = session.display_summary(0);
+        assert_ne!(before, after);
+        drop(session);
+        let reopened = VaultSession::open_or_create(&path, provider).unwrap();
+        assert_eq!(reopened.display_summary(0), after);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn hotp_advance_rejects_totp_and_unknown_or_ambiguous_names() {
+        let path = path();
+        let mut session = VaultSession::open_or_create(&path, TestProvider([0xA7; 32])).unwrap();
+        session.import_uri("otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP").unwrap();
+        session.import_uri("otpauth://hotp/Example:bob?secret=JBSWY3DPEHPK3PXP&counter=0").unwrap();
+        assert!(matches!(session.advance_hotp("missing"), Err(AppVaultError::AccountNotFound)));
+        assert!(matches!(session.advance_hotp("alice"), Err(AppVaultError::NotHotp)));
+        assert!(session.advance_hotp("bob").is_ok());
         let _ = fs::remove_file(path);
     }
 

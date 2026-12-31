@@ -409,3 +409,13 @@ Added `docs/android-keystore-bridge.md`. It specifies a Kotlin AndroidKeyStore A
 - Added a two-step delete confirmation UI. The selected account name is passed to the safe unique-name removal API; ambiguous names are rejected rather than deleting an arbitrary account. Successful removal refreshes the encrypted-vault summary and clears the selection field.
 - UI integration commit: 7e5cd8d6...; refresh-query cleanup commit: c7efdfdc.... CI for these M7.10 commits must be checked before calling this milestone green.
 - Limitation: the account display remains a multiline summary rather than independent visual account cards; issuer selection for duplicate account names and edit-account flow are not yet exposed. No Android emulator or physical-device runtime test has been performed. Minimum supported Android remains API 26.
+
+
+## 2026-12-31 — M7.11 account-card projection and issuer-aware editing foundation
+
+- Rechecked M7.10 GitHub Actions runs #152 (ID `52979427465`) and #153 (ID `52979447358`): both completed successfully with all three jobs green (Rust formatter, Rust host unit tests, Android ARM64 build + Gradle debug APK + Android instrumentation APK packaging). The formatter auto-commit is now the current `main` head.
+- M7.11 adds a secret-free `AccountCard` projection with issuer, account name, current OTP, OTP type, and TOTP expiry/HOTP counter metadata kept as separate fields. Search filters cards locally by issuer or account name, and duplicate account names remain distinct by issuer.
+- Added issuer-aware `rename_account`: caller must identify the exact current issuer/name pair; the operation rejects blank new names and duplicate destination issuer/name pairs; OTP algorithm, digits, counter/period, and secret remain unchanged. It persists encrypted state before success and rolls back labels if persistence fails.
+- Added host regression tests for duplicate-name card identity, issuer filtering, secret redaction, exact-issuer rename, duplicate destination rejection, and persistence after reopening.
+- This milestone is currently API/model foundation only: the Slint screen has not yet been converted to repeated visual cards or wired to issuer-aware selection/edit controls. CI for commit `4d8723e1da831becfc3885e963708859ecd66d2c6686b7e61ac59147cf0588cf` must pass before marking the change verified.
+- Android runtime/emulator tests remain unexecuted; packaging the Android instrumentation APK is not the same as running its tests.

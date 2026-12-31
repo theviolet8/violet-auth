@@ -32,3 +32,10 @@ The unit tests encode the published RFC 4226 SHA-1 HOTP vectors and RFC 6238 SHA
 ## Validation status
 
 Tests are committed but have not yet been executed in this environment because Rust/Cargo are not installed here. The GitHub Actions workflow now runs cargo test --lib before building the Android library; no workflow run is visible yet, so test status remains pending.
+
+
+## URI parser addition
+
+The otpauth module now parses TOTP and HOTP URIs with the url crate, decodes Base32 secrets, applies standard defaults (SHA-1, six digits, 30-second TOTP period), and validates type-specific fields. Duplicate and unknown query parameters are rejected. If issuer appears in both the label prefix and issuer query parameter, the values must agree. OtpAccount's Debug implementation redacts the decoded secret.
+
+The parser currently supports the core Google Authenticator key URI fields only. Compatibility with vendor-specific extension parameters has not been added. The URI parser tests are committed but await execution in CI.

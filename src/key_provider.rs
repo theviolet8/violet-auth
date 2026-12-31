@@ -39,7 +39,7 @@ mod android {
     use super::{DekKeyProvider, KeyProviderError};
     use jni::{
         JNIEnv, JavaVM,
-        objects::{JByteArray, JString, JValue},
+        objects::{GlobalRef, JByteArray, JClass, JString, JValue},
         sys::{JNIEnv as RawJNIEnv, jclass},
     };
     use std::path::PathBuf;
@@ -48,6 +48,9 @@ mod android {
     use zeroize::Zeroize;
 
     static ANDROID_VM: OnceLock<JavaVM> = OnceLock::new();
+    // Resolve app classes on the Java-created NativeActivity thread. FindClass
+    // from a native-attached Rust thread may use the system class loader.
+    static VAULT_KEY_STORE_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 
     /// Called by VioletAuthActivity after NativeActivity has loaded the Rust library.
     #[unsafe(no_mangle)]
@@ -58,6 +61,13 @@ mod android {
         let Ok(env) = (unsafe { JNIEnv::from_raw(raw_env) }) else {
             return;
         };
+        if let Ok(class) = env.find_class("app/violet/auth/crypto/VaultKeyStore") {
+            if let Ok(global_class) = env.new_global_ref(class) {
+                let _ = VAULT_KEY_STORE_CLASS.set(global_class);
+            }
+        } else {
+            let _ = env.exception_clear();
+        }
         if let Ok(vm) = env.get_java_vm() {
             let _ = ANDROID_VM.set(vm);
         }
@@ -82,12 +92,7 @@ mod android {
         /// Resolves the app-private no-backup directory supplied by Android.
         pub fn vault_path() -> Result<PathBuf, KeyProviderError> {
             Self::with_env(|env| {
-                let class = env
-                    .find_class("app/violet/auth/crypto/VaultKeyStore")
-                    .map_err(|_| {
-                        let _ = env.exception_clear();
-                        KeyProviderError::PlatformFailure
-                    })?;
+                let class = Self::local_class(env)?;
                 let value = env
                     .call_static_method(class, "bridgeVaultPath", "()Ljava/lang/String;", &[])
                     .map_err(|_| {
@@ -121,13 +126,18 @@ mod android {
             operation(&mut env)
         }
 
+        fn local_class(env: &mut JNIEnv<'_>) -> Result<JClass<'static>, KeyProviderError> {
+            let global = VAULT_KEY_STORE_CLASS
+                .get()
+                .ok_or(KeyProviderError::NotInitialized)?;
+            let local = env
+                .new_local_ref(global.as_obj())
+                .map_err(|_| KeyProviderError::PlatformFailure)?;
+            Ok(JClass::from(local))
+        }
+
         fn call_void(env: &mut JNIEnv<'_>, method: &str) -> Result<(), KeyProviderError> {
-            let class = env
-                .find_class("app/violet/auth/crypto/VaultKeyStore")
-                .map_err(|_| {
-                    let _ = env.exception_clear();
-                    KeyProviderError::PlatformFailure
-                })?;
+            let class = Self::local_class(env)?;
             env.call_static_method(class, method, "()V", &[])
                 .map_err(|_| {
                     let _ = env.exception_clear();
@@ -141,12 +151,7 @@ mod android {
             method: &str,
             input: &[u8],
         ) -> Result<Vec<u8>, KeyProviderError> {
-            let class = env
-                .find_class("app/violet/auth/crypto/VaultKeyStore")
-                .map_err(|_| {
-                    let _ = env.exception_clear();
-                    KeyProviderError::PlatformFailure
-                })?;
+            let class = Self::local_class(env)?;
             let input_array = env
                 .byte_array_from_slice(input)
                 .map_err(|_| KeyProviderError::PlatformFailure)?;
@@ -167,7 +172,7 @@ mod android {
                 if converted.is_err() {
                     let _ = env.exception_clear();
                 }
-                if let Ok(clear_class) = env.find_class("app/violet/auth/crypto/VaultKeyStore") {
+                if let Ok(clear_class) = Self::local_class(env) {
                     if env
                         .call_static_method(
                             clear_class,
